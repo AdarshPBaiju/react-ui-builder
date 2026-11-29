@@ -11,8 +11,9 @@ import { Badge } from './ui-engine/react/primitives/BadgeAvatar';
 import { NexusAppPage } from './demo/nexus/NexusAppPage';
 import { YafeiCommandCenterPage } from './demo/yafei/YafeiCommandCenterPage';
 import { PlatformDemoPage } from './demo/platform/PlatformDemoPage';
+import { ShowcaseAppPage } from './demo/showcase/ShowcaseAppPage';
 
-export type TopRoute = 'main' | 'nexus' | 'yafei' | 'demo' | 'login';
+export type TopRoute = 'main' | 'nexus' | 'yafei' | 'demo' | 'login' | 'showcase';
 
 function readRouteFromUrl(): TopRoute {
   if (typeof window === 'undefined') return 'main';
@@ -25,6 +26,7 @@ function readRouteFromUrl(): TopRoute {
     legacyPageParam === 'yafei' ||
     legacyPageParam === 'demo' ||
     legacyPageParam === 'login' ||
+    legacyPageParam === 'showcase' ||
     legacyPageParam === 'main'
       ? legacyPageParam
       : '');
@@ -33,6 +35,7 @@ function readRouteFromUrl(): TopRoute {
   if (target === 'yafei' || target.startsWith('yafei/')) return 'yafei';
   if (target === 'demo' || target.startsWith('demo/')) return 'demo';
   if (target === 'login' || target.startsWith('login/')) return 'login';
+  if (target === 'showcase' || target.startsWith('showcase/')) return 'showcase';
   return 'main';
 }
 
@@ -175,6 +178,32 @@ const MainPortalLauncher: React.FC<{ onNavigate: (route: TopRoute) => void }> = 
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </EngineButton>
+
+          {/* Card 5: Vanguard ERP 360 Showcase */}
+          <EngineButton
+            onClick={() => onNavigate('showcase')}
+            className="group text-left p-6 rounded-[var(--uie-radius-lg)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:border-[var(--uie-accent-primary)] hover:shadow-md transition-all flex flex-col justify-between gap-4 md:col-span-2"
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="w-10 h-10 rounded-[var(--uie-radius-md)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] flex items-center justify-center">
+                  <Sparkles className="w-5 h-5" />
+                </span>
+                <Badge tone="success">New · Full Suite</Badge>
+              </div>
+              <h2 className="text-lg font-bold">Vanguard ERP 360 — Core Capabilities Showcase</h2>
+              <p className="text-xs text-[var(--uie-text-secondary)] leading-relaxed">
+                Standalone 10-suite enterprise flagship app demonstrating every advanced engine end-to-end: DashboardCanvas,
+                DocumentViewerDrawer &amp; phrase ConfirmDialog, BigInt DataTable + CSV ImportWizard, FK locks &amp; BE 422/409
+                Forms, Webcam circle/square crop, 360° PHI Detail + ABAC Persona, 500-Node Quadtree Canvas, Lazy Drive
+                Tree, Scored Questionnaire Studio, BookingScheduler, Auth Lock &amp; OKLCH/Magic-Byte Engine Lab.
+              </p>
+            </div>
+            <div className="flex items-center justify-between pt-3 border-t border-[var(--uie-border-subtle)] text-xs font-semibold text-[var(--uie-accent-primary)]">
+              <span>Launch #/showcase</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </EngineButton>
         </div>
       </main>
     </div>
@@ -233,6 +262,9 @@ export function App({ initialRoute }: { initialRoute?: TopRoute }) {
   }
   if (route === 'demo') {
     return <PlatformDemoPage onBackToMain={() => navigate('main')} />;
+  }
+  if (route === 'showcase') {
+    return <ShowcaseAppPage onBackToMain={() => navigate('main')} />;
   }
   return <MainPortalLauncher onNavigate={navigate} />;
 }
