@@ -62,7 +62,7 @@ export const ShowcaseQuestionnaireView: React.FC = () => {
               onClick={() => setTab('runner')}
               className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
                 tab === 'runner'
-                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                   : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
               }`}
             >
@@ -73,7 +73,7 @@ export const ShowcaseQuestionnaireView: React.FC = () => {
               onClick={() => setTab('builder')}
               className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
                 tab === 'builder'
-                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                   : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
               }`}
             >
@@ -84,7 +84,7 @@ export const ShowcaseQuestionnaireView: React.FC = () => {
               onClick={() => setTab('analytics')}
               className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
                 tab === 'analytics'
-                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                   : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
               }`}
             >

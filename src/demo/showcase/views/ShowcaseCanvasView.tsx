@@ -55,7 +55,7 @@ export const ShowcaseCanvasView: React.FC = () => {
               onClick={() => setCanvasMode('workflow')}
               className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
                 canvasMode === 'workflow'
-                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                   : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
               }`}
             >
@@ -66,7 +66,7 @@ export const ShowcaseCanvasView: React.FC = () => {
               onClick={() => setCanvasMode('tree')}
               className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
                 canvasMode === 'tree'
-                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                   : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
               }`}
             >
@@ -77,7 +77,7 @@ export const ShowcaseCanvasView: React.FC = () => {
               onClick={() => setCanvasMode('benchmark')}
               className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
                 canvasMode === 'benchmark'
-                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                  ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                   : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
               }`}
             >

@@ -71,7 +71,7 @@ export const ShowcaseLedgerView: React.FC = () => {
                 onClick={() => setPaginationMode(m)}
                 className={`px-2.5 py-1 rounded font-semibold ${
                   paginationMode === m
-                    ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                    ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                     : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
                 }`}
               >

@@ -145,7 +145,7 @@ export const ShowcaseOverviewView: React.FC = () => {
             onClick={() => setViewMode('cockpit')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               viewMode === 'cockpit'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >
@@ -156,7 +156,7 @@ export const ShowcaseOverviewView: React.FC = () => {
             onClick={() => setViewMode('grid-builder')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               viewMode === 'grid-builder'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >

@@ -37,7 +37,7 @@ export const ShowcaseSecurityView: React.FC = () => {
             onClick={() => setTab('lock-keymap')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               tab === 'lock-keymap'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >
@@ -48,7 +48,7 @@ export const ShowcaseSecurityView: React.FC = () => {
             onClick={() => setTab('signin')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               tab === 'signin'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >

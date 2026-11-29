@@ -33,7 +33,7 @@ export const ShowcasePluginsStudioView: React.FC = () => {
             onClick={() => setPanel('ops')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               panel === 'ops'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >
@@ -44,7 +44,7 @@ export const ShowcasePluginsStudioView: React.FC = () => {
             onClick={() => setPanel('monthly')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               panel === 'monthly'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >
@@ -55,7 +55,7 @@ export const ShowcasePluginsStudioView: React.FC = () => {
             onClick={() => setPanel('booking')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               panel === 'booking'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >
@@ -66,7 +66,7 @@ export const ShowcasePluginsStudioView: React.FC = () => {
             onClick={() => setPanel('studio')}
             className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${
               panel === 'studio'
-                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-text-inverse)]'
+                ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >

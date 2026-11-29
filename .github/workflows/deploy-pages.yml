@@ -7,7 +7,12 @@
 #   verify -> polls the live URL until the new build is actually served
 #
 # Setup (one time): Settings -> Pages -> Build and deployment -> Source:
-# "GitHub Actions". The configure-pages step also tries to enable it for you.
+# "GitHub Actions".
+#
+# GITHUB_TOKEN can read an existing Pages site but cannot create one. To let CI
+# enable Pages on a brand-new repository, add a PAGES_TOKEN secret: a PAT with
+# "Administration: write" and "Pages: write". Without it, the workflow fails
+# fast with instructions instead of a raw API error.
 #
 # Optional repository variable:
 #   CUSTOM_DOMAIN -> apex domain, e.g. "ui.example.com". When set, the base
@@ -130,8 +135,44 @@ jobs:
       - name: Configure Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
+        # A missing site (404) is handled by the explicit gate below, so a
+        # failed auto-enable should not obscure the real error.
+        continue-on-error: true
         with:
-          enablement: true
+          # GITHUB_TOKEN cannot create a Pages site. Only attempt enablement
+          # when a PAT with admin rights is configured.
+          enablement: ${{ secrets.PAGES_TOKEN != '' }}
+          token: ${{ secrets.PAGES_TOKEN || github.token }}
+
+      - name: Verify Pages is enabled
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PAGES_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          build_type=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.build_type' 2>/dev/null || true)
+
+          if [[ "${build_type}" == "workflow" ]]; then
+            echo "GitHub Pages is enabled (build_type=workflow)."
+            exit 0
+          fi
+
+          {
+            echo "## GitHub Pages is not ready"
+            echo ""
+            if [[ -n "${build_type}" ]]; then
+              echo "Pages exists but is configured to deploy from a branch (\`build_type=${build_type}\`)."
+            else
+              echo "Pages is not enabled for \`${GITHUB_REPOSITORY}\`."
+            fi
+            echo ""
+            echo "**Fix (one time):** Settings → Pages → Build and deployment → **Source: GitHub Actions**, then re-run this workflow."
+            echo ""
+            echo "To let CI do this automatically, add a \`PAGES_TOKEN\` repository secret: a PAT with **Administration: write** and **Pages: write**."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Pages is not configured for GitHub Actions deployments. Set Settings -> Pages -> Source to 'GitHub Actions', or provide a PAGES_TOKEN secret."
+          exit 1
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
