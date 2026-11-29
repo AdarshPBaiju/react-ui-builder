@@ -242,12 +242,12 @@ export const NexusWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onBack
           <Card>
             <FormRenderer
               schema={NEXUS_SECURITY_ACCOUNT_FORM}
-              onSubmit={(payload) =>
+              onSubmit={(payload) => {
                 pushToast({
                   tone: 'success',
                   title: `Tenant ${String(payload.orgName ?? 'Config')} SSO & Security updated`,
-                })
-              }
+                });
+              }}
             />
           </Card>
         ) : (

@@ -82,7 +82,6 @@ export const YafeiWorkspace: React.FC<{
     deserialize: parseDetailFromString,
   });
   const [bookingSubjectId, setBookingSubjectId] = useState<string | undefined>(undefined);
-  const [rapidOrderText, setRapidOrderText] = useState('');
   const [createModal, setCreateModal] = useState<CreateRecordKind | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -99,7 +98,10 @@ export const YafeiWorkspace: React.FC<{
   useKeybinding(
     'yafei:shortcuts',
     'Shift+/',
-    () => setShortcutsOpen(true),
+    () => {
+      if (locked || showAuthPortal) return;
+      setShortcutsOpen(true);
+    },
     { scope: 'global', allowInInputs: false, description: 'Show Keyboard Shortcuts' }
   );
 
@@ -194,6 +196,7 @@ export const YafeiWorkspace: React.FC<{
           group: 'Patient',
           onExecute: () => {
             onChangeModule('healthcare');
+            setActiveRouteId('hc-pat-dir');
             setDrawerItem({ kind: 'patient', id: p.id });
           },
         })),
@@ -203,6 +206,7 @@ export const YafeiWorkspace: React.FC<{
           group: 'Invoice',
           onExecute: () => {
             onChangeModule('accounting');
+            setActiveRouteId('ac-home');
             setDrawerItem({ kind: 'invoice', id: inv.id });
           },
         })),
@@ -251,30 +255,79 @@ export const YafeiWorkspace: React.FC<{
     setDetailPageItem(null);
   }, []);
 
-  const activePatient = drawerItem?.kind === 'patient' ? patients.find((p) => p.id === drawerItem.id) : undefined;
-  const activeInvoice = drawerItem?.kind === 'invoice' ? invoices.find((i) => i.id === drawerItem.id) : undefined;
+  const activePatient = useMemo(
+    () => (drawerItem?.kind === 'patient' ? patients.find((p) => p.id === drawerItem.id) : undefined),
+    [drawerItem, patients]
+  );
+  const activeInvoice = useMemo(
+    () => (drawerItem?.kind === 'invoice' ? invoices.find((i) => i.id === drawerItem.id) : undefined),
+    [drawerItem, invoices]
+  );
 
-  const placeRapidOrder = () => {
-    const patient = activePatient;
-    const text = rapidOrderText.trim();
-    if (!patient || !text) return;
-    setPatients((prev) =>
-      prev.map((p) =>
-        p.id === patient.id
-          ? { ...p, orders: [{ label: text, state: 'Ordered now', urgent: /stat/i.test(text) }, ...p.orders] }
-          : p
-      )
+  const detailPatient = useMemo(
+    () => (detailPageItem?.kind === 'patient' ? patients.find((p) => p.id === detailPageItem.id) : undefined),
+    [detailPageItem, patients]
+  );
+  const detailInvoice = useMemo(
+    () => (detailPageItem?.kind === 'invoice' ? invoices.find((i) => i.id === detailPageItem.id) : undefined),
+    [detailPageItem, invoices]
+  );
+  const detailPatientAppointments = useMemo(() => {
+    if (!detailPatient) return [];
+    const targetName = detailPatient.name.toLowerCase();
+    return appointments.filter(
+      (a) => a.patientName.toLowerCase() === targetName || a.patientCode === detailPatient.mrn
     );
-    setRapidOrderText('');
-    pushToast({ tone: 'success', title: `Placed order "${text}" for ${patient.name}` });
-  };
+  }, [detailPatient, appointments]);
+  const detailRelatedInvoice = useMemo(() => {
+    if (!detailPatient) return undefined;
+    const deptKey = detailPatient.dept.split(' ')[0]?.toLowerCase() ?? '';
+    return (
+      invoices.find((inv) => deptKey && inv.unit.toLowerCase().includes(deptKey)) ??
+      invoices.find((inv) => inv.status !== 'paid') ??
+      invoices[0]
+    );
+  }, [detailPatient, invoices]);
 
-  const recordPayment = () => {
-    const invoice = activeInvoice;
-    if (!invoice) return;
-    setInvoices((prev) => prev.map((inv) => (inv.id === invoice.id ? { ...inv, status: 'paid' } : inv)));
-    pushToast({ tone: 'success', title: `Payment recorded for ${invoice.id}` });
-  };
+  const placeOrderForPatient = useCallback(
+    (patientId: string, rawText: string) => {
+      const text = rawText.trim();
+      if (!text) return;
+      const target = patients.find((p) => p.id === patientId);
+      setPatients((prev) =>
+        prev.map((p) =>
+          p.id === patientId
+            ? { ...p, orders: [{ label: text, state: 'Ordered now', urgent: /stat/i.test(text) }, ...p.orders] }
+            : p
+        )
+      );
+      pushToast({
+        tone: 'success',
+        title: target ? `Placed order "${text}" for ${target.name}` : `Order placed: ${text}`,
+      });
+    },
+    [patients, pushToast]
+  );
+
+  const recordPaymentForInvoice = useCallback(
+    (invoiceId: string) => {
+      const target = invoices.find((i) => i.id === invoiceId);
+      if (!target || target.status === 'paid') return;
+      const prevStatus = target.status;
+      setInvoices((prev) => prev.map((inv) => (inv.id === invoiceId ? { ...inv, status: 'paid' } : inv)));
+      pushToast({
+        tone: 'success',
+        title: `Payment recorded for ${invoiceId}`,
+        undoLabel: 'Undo',
+        onUndo: () => {
+          setInvoices((prev) =>
+            prev.map((inv) => (inv.id === invoiceId ? { ...inv, status: prevStatus } : inv))
+          );
+        },
+      });
+    },
+    [invoices, pushToast]
+  );
 
   const createPatient = (vals: Record<string, unknown>) => {
     const name = String(vals.fullName);
@@ -331,6 +384,18 @@ export const YafeiWorkspace: React.FC<{
   };
 
   const displayUserName = signedInUser || activeRole.user;
+  const sidebarAppearance = useMemo(
+    () => ({ backgroundGradient: modMeta.sidebarGradient, textColor: '#ffffff' }),
+    [modMeta.sidebarGradient]
+  );
+  const telemetryStatus = useMemo(
+    () => ({ label: 'Live Sync', version: 'v4.18', active: true }),
+    []
+  );
+  const userProfile = useMemo(
+    () => ({ name: displayUserName, role: activeRole.title }),
+    [displayUserName, activeRole.title]
+  );
 
   if (showAuthPortal) {
     return (
@@ -367,8 +432,8 @@ export const YafeiWorkspace: React.FC<{
         hierarchicalTopNav
         sidebarSearchable
         resizableSidebar
-        sidebarAppearance={{ backgroundGradient: modMeta.sidebarGradient, textColor: '#ffffff' }}
-        telemetryStatus={{ label: 'Live Sync', version: 'v4.18', active: true }}
+        sidebarAppearance={sidebarAppearance}
+        telemetryStatus={telemetryStatus}
         sidebarFooterExtras={
           <EngineButton
             onClick={() => setShortcutsOpen(true)}
@@ -385,7 +450,7 @@ export const YafeiWorkspace: React.FC<{
         onOpenSearch={() => setPaletteOpen(true)}
         searchPlaceholder="Search..."
         notificationCount={3}
-        userProfile={{ name: displayUserName, role: activeRole.title }}
+        userProfile={userProfile}
         userMenuContent={
           <UserMenuPanel
             shiftStatus={shiftStatus}
@@ -469,28 +534,15 @@ export const YafeiWorkspace: React.FC<{
             }}
           />
 
-          {detailPageItem?.kind === 'patient' && patients.find((p) => p.id === detailPageItem.id) ? (
+          {detailPatient ? (
             <PatientDetailView
-              patient={patients.find((p) => p.id === detailPageItem.id)!}
+              patient={detailPatient}
               privacyMask={privacyMask}
-              appointments={appointments.filter((a) => {
-                const pat = patients.find((p) => p.id === detailPageItem.id)!;
-                return a.patientName.toLowerCase() === pat.name.toLowerCase() || a.patientCode === pat.mrn;
-              })}
-              relatedInvoice={invoices[0]}
-              onPlaceOrder={(patId, label) => {
-                setPatients((prev) =>
-                  prev.map((p) =>
-                    p.id === patId
-                      ? { ...p, orders: [{ label, state: 'Ordered now', urgent: /stat/i.test(label) }, ...p.orders] }
-                      : p
-                  )
-                );
-                pushToast({ tone: 'success', title: `Order placed: ${label}` });
-              }}
+              appointments={detailPatientAppointments}
+              relatedInvoice={detailRelatedInvoice}
+              onPlaceOrder={placeOrderForPatient}
               onScheduleAppointment={() => {
-                const patId = detailPageItem?.kind === 'patient' ? detailPageItem.id : undefined;
-                setBookingSubjectId(patId);
+                setBookingSubjectId(detailPatient.id);
                 onChangeModule('healthcare');
                 setDetailPageItem(null);
                 setActiveRouteId('hc-book-appointment');
@@ -501,13 +553,10 @@ export const YafeiWorkspace: React.FC<{
               onNotify={(msg) => pushToast({ tone: 'success', title: msg })}
               onBack={() => setDetailPageItem(null)}
             />
-          ) : detailPageItem?.kind === 'invoice' && invoices.find((i) => i.id === detailPageItem.id) ? (
+          ) : detailInvoice ? (
             <InvoiceDetailView
-              invoice={invoices.find((i) => i.id === detailPageItem.id)!}
-              onRecordPayment={(invId) => {
-                setInvoices((prev) => prev.map((inv) => (inv.id === invId ? { ...inv, status: 'paid' } : inv)));
-                pushToast({ tone: 'success', title: `Recorded payment for ${invId}` });
-              }}
+              invoice={detailInvoice}
+              onRecordPayment={recordPaymentForInvoice}
               onBack={() => setDetailPageItem(null)}
             />
           ) : (
@@ -543,10 +592,8 @@ export const YafeiWorkspace: React.FC<{
         patient={activePatient}
         invoice={activeInvoice}
         privacyMask={privacyMask}
-        orderText={rapidOrderText}
-        onOrderTextChange={setRapidOrderText}
-        onPlaceOrder={placeRapidOrder}
-        onRecordPayment={recordPayment}
+        onPlaceOrder={placeOrderForPatient}
+        onRecordPayment={recordPaymentForInvoice}
         onClose={() => setDrawerItem(null)}
       />
 
@@ -560,7 +607,7 @@ export const YafeiWorkspace: React.FC<{
       )}
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <LockScreen open={locked} userName={activeRole.user} onUnlock={() => setLocked(false)} />
+      <LockScreen open={locked} userName={displayUserName} onUnlock={() => setLocked(false)} />
     </>
   );
 };

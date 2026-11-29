@@ -82,6 +82,35 @@ export function updateUrlQueryParams(
   }
 }
 
+let pendingUrlUpdates: Record<string, string | string[] | null | undefined> = {};
+let pendingHistoryMode: 'replace' | 'push' = 'replace';
+let urlFlushScheduled = false;
+
+/**
+ * Queues URL query param mutations and flushes all synchronous updates from the same
+ * event tick as one atomic `history.replaceState`/`pushState` call so rapid multi-param
+ * updates (`mod` + `route` + `detail`) never clobber one another.
+ */
+export function scheduleBatchedUrlQueryUpdates(
+  updates: Record<string, string | string[] | null | undefined>,
+  options?: { historyMode?: 'replace' | 'push' }
+): void {
+  Object.assign(pendingUrlUpdates, updates);
+  if (options?.historyMode === 'push') pendingHistoryMode = 'push';
+  if (urlFlushScheduled) return;
+  urlFlushScheduled = true;
+  const flush = () => {
+    urlFlushScheduled = false;
+    const batch = pendingUrlUpdates;
+    const mode = pendingHistoryMode;
+    pendingUrlUpdates = {};
+    pendingHistoryMode = 'replace';
+    updateUrlQueryParams(batch, { historyMode: mode });
+  };
+  if (typeof queueMicrotask === 'function') queueMicrotask(flush);
+  else flush();
+}
+
 function readListParam(params: URLSearchParams, key: string): string[] {
   const all = params.getAll(key).filter(Boolean);
   if (all.length > 1) return all;

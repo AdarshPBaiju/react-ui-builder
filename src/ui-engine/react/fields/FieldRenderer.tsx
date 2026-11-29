@@ -1,11 +1,11 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { FieldNode } from '../../core/schemas/form.schema';
 import type { RuleContext } from '../../core/schemas/expression.types';
 import { evaluateCondition } from '../../core/engines/rule-engine/expression';
 import { evaluatePermission } from '../../core/engines/rule-engine/permissions';
 import type { FormStore } from '../../core/engines/form-engine/form-store';
 import type { FormIssue } from '../../core/engines/validation-engine/issue-store';
-import { useFieldIssues, useFormFieldValue } from '../hooks/useFormEngine';
+import { useFieldIssues, useFormFieldLock, useFormFieldValue } from '../hooks/useFormEngine';
 import { useEngine } from '../providers/EngineProvider';
 import { useComponentRegistry } from '../providers/RegistryProvider';
 import { useUIControl } from '../providers/UIControlProvider';
@@ -20,6 +20,10 @@ import { FileUploadField } from './file/FileUploadField';
 import { SignaturePadField } from './SignaturePadField';
 import { ImageMarkerField } from './ImageMarkerField';
 import { OtpInputField, RichCodeField, TagInputField } from './StructuredEntryFields';
+import { RichTextField } from './RichTextField';
+import { SwitchField } from './switch/SwitchField';
+import { WebcamAvatarField } from './WebcamAvatarField';
+import { TableFormField } from '../table-form/TableFormField';
 
 export interface FieldRendererProps {
   store: FormStore;
@@ -43,7 +47,22 @@ export const FieldRenderer: React.FC<FieldRendererProps> = React.memo(
 
     const value = useFormFieldValue(store, path);
     const issues = useFieldIssues(store, path);
+    const lockState = useFormFieldLock(store, path);
     const formValues = store.getSnapshot().values;
+    const fkAbortRef = useRef<AbortController | null>(null);
+    const didInitBindingsRef = useRef(false);
+
+    useEffect(() => {
+      if (didInitBindingsRef.current || !field.selectionBindings?.length) return;
+      didInitBindingsRef.current = true;
+      const matchedOpt = field.options?.find((o) => Object.is(o.value, value));
+      const record = matchedOpt
+        ? { ...(matchedOpt as unknown as Record<string, unknown>), ...(matchedOpt.meta ?? {}) }
+        : null;
+      store.applySelectionBindings(path, value, field.selectionBindings, record, true);
+    }, [field.selectionBindings, field.options, path, store, value]);
+
+    useEffect(() => () => fkAbortRef.current?.abort(), []);
 
     const ruleCtx = useMemo<RuleContext>(
       () => ({
@@ -62,8 +81,30 @@ export const FieldRenderer: React.FC<FieldRendererProps> = React.memo(
           discrete: opts?.discrete,
           validate: validationTiming === 'onChange',
         });
+
+        if (field.selectionBindings?.length) {
+          const matchedOpt = field.options?.find((o) => Object.is(o.value, nextVal));
+          const syncRecord = matchedOpt
+            ? { ...(matchedOpt as unknown as Record<string, unknown>), ...(matchedOpt.meta ?? {}) }
+            : null;
+          store.applySelectionBindings(path, nextVal, field.selectionBindings, syncRecord, false);
+
+          const asyncFetcher = field.selectionBindings.find((b) => typeof b.fetchRecord === 'function');
+          if (asyncFetcher?.fetchRecord && nextVal !== null && nextVal !== undefined && nextVal !== '') {
+            fkAbortRef.current?.abort();
+            const ctrl = new AbortController();
+            fkAbortRef.current = ctrl;
+            void asyncFetcher
+              .fetchRecord(nextVal, ctrl.signal)
+              .then((fetched) => {
+                if (ctrl.signal.aborted || !fetched) return;
+                store.applySelectionBindings(path, nextVal, field.selectionBindings!, fetched, false);
+              })
+              .catch(() => {});
+          }
+        }
       },
-      [store, path, validationTiming]
+      [store, path, validationTiming, field.selectionBindings, field.options]
     );
 
     const handleBlur = useCallback(() => {
@@ -94,7 +135,9 @@ export const FieldRenderer: React.FC<FieldRendererProps> = React.memo(
         (field.disabledWhen && evaluateCondition(field.disabledWhen, ruleCtx, false))
     );
     const readOnly = Boolean(
-      isReadOnlyMode || (field.readOnlyWhen && evaluateCondition(field.readOnlyWhen, ruleCtx, false))
+      isReadOnlyMode ||
+        lockState?.locked ||
+        (field.readOnlyWhen && evaluateCondition(field.readOnlyWhen, ruleCtx, false))
     );
     const required = Boolean(
       field.validation?.required ||
@@ -111,6 +154,8 @@ export const FieldRenderer: React.FC<FieldRendererProps> = React.memo(
         displayMode={store.schema.displayMode}
         issues={issues}
         onQuickFix={handleQuickFix}
+        lockState={lockState}
+        onUnlockField={() => store.unlockField(path)}
       >
         {({ inputId, describedById, hasError, variantClass }) => {
           const commonProps = {
@@ -141,8 +186,26 @@ export const FieldRenderer: React.FC<FieldRendererProps> = React.memo(
             case 'rating':
               return <NumericLikeField {...commonProps} />;
             case 'checkbox':
-            case 'switch':
               return <BooleanLikeField {...commonProps} />;
+            case 'switch':
+              return (
+                <SwitchField
+                  {...commonProps}
+                  displayMode={store.schema.displayMode}
+                  store={store}
+                  renderRevealNode={(childNode, prefix) =>
+                    childNode.kind === 'field' ? (
+                      <FieldRenderer
+                        field={childNode}
+                        path={prefix ? `${prefix}.${childNode.name}` : childNode.name}
+                        store={store}
+                        row={row}
+                        groupDisabled={groupDisabled || !commonProps.value}
+                      />
+                    ) : null
+                  }
+                />
+              );
             case 'radio-group':
             case 'segmented-control':
               return <RadioGroupField {...commonProps} />;
@@ -187,6 +250,18 @@ export const FieldRenderer: React.FC<FieldRendererProps> = React.memo(
               return <OtpInputField {...commonProps} />;
             case 'tags':
               return <TagInputField {...commonProps} />;
+            case 'richtext':
+              return <RichTextField {...commonProps} displayMode={store.schema.displayMode} />;
+            case 'webcam-avatar':
+              return <WebcamAvatarField {...commonProps} displayMode={store.schema.displayMode} />;
+            case 'table-form':
+              return (
+                <TableFormField
+                  {...commonProps}
+                  store={store}
+                  displayMode={store.schema.displayMode}
+                />
+              );
             case 'code':
             case 'formula':
             case 'rrule':

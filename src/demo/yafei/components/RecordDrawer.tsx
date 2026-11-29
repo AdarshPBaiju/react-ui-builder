@@ -8,12 +8,10 @@ export const RecordDrawer: React.FC<{
   patient?: PatientRecord;
   invoice?: InvoiceRecord;
   privacyMask: boolean;
-  orderText: string;
-  onOrderTextChange: (text: string) => void;
-  onPlaceOrder: () => void;
-  onRecordPayment: () => void;
+  onPlaceOrder: (patientId: string, label: string) => void;
+  onRecordPayment: (invoiceId: string) => void;
   onClose: () => void;
-}> = ({ patient, invoice, privacyMask, orderText, onOrderTextChange, onPlaceOrder, onRecordPayment, onClose }) => {
+}> = ({ patient, invoice, privacyMask, onPlaceOrder, onRecordPayment, onClose }) => {
   const isOpen = Boolean(patient || invoice);
   const drawerLabel = patient ? `${patient.name} Chart` : invoice ? `Invoice ${invoice.id}` : 'Record Details';
 
@@ -31,13 +29,13 @@ export const RecordDrawer: React.FC<{
         <PatientChartDrawer
           patient={patient}
           privacyMask={privacyMask}
-          orderText={orderText}
-          onOrderTextChange={onOrderTextChange}
-          onPlaceOrder={onPlaceOrder}
+          onPlaceOrder={(label) => onPlaceOrder(patient.id, label)}
           onClose={onClose}
         />
       )}
-      {invoice && <InvoiceDrawer invoice={invoice} onClose={onClose} onRecordPayment={onRecordPayment} />}
+      {invoice && (
+        <InvoiceDrawer invoice={invoice} onClose={onClose} onRecordPayment={() => onRecordPayment(invoice.id)} />
+      )}
     </SideDrawer>
   );
 };

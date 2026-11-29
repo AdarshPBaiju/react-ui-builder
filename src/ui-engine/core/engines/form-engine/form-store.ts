@@ -13,6 +13,12 @@ import {
   stripInternalMetadata,
 } from './path-utils';
 import { getDirtyPaths, getDirtyValues } from './diff-patch';
+import {
+  resolveSelectionBindings,
+  type FieldLockState,
+  type SelectionBindingSchema,
+} from './selection-binding-engine';
+import { evaluatePermission } from '../rule-engine/permissions';
 
 export interface FormStoreSnapshot {
   values: Record<string, unknown>;
@@ -101,6 +107,7 @@ export class FormStore {
   private snapshot: FormStoreSnapshot;
   private baselineValues: Record<string, unknown>;
   private permissions?: PermissionContext;
+  private fieldLocks: Record<string, FieldLockState> = {};
   private undoStack: Array<Record<string, unknown>> = [];
   private redoStack: Array<Record<string, unknown>> = [];
   private historyDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -136,6 +143,37 @@ export class FormStore {
         executionOrder: computeRes.executionOrder,
       },
     };
+
+    // Hydrate initial selectionBindings locks synchronously (preserving Edit-Mode historical values)
+    const activeAtInit = flattenActiveFields(this.schema.layout, computeRes.values, this.permissions);
+    for (const meta of activeAtInit) {
+      if (!meta.field.selectionBindings?.length) continue;
+      const val = getByPath(computeRes.values, meta.fullPath);
+      const matchedOpt = meta.field.options?.find((o) => Object.is(o.value, val));
+      const rec = matchedOpt
+        ? { ...(matchedOpt as unknown as Record<string, unknown>), ...(matchedOpt.meta ?? {}) }
+        : null;
+      const patch = resolveSelectionBindings({
+        selectedValue: val,
+        selectedRecord: rec,
+        bindings: meta.field.selectionBindings,
+        isInitialLoad: true,
+        canUnlockCheck: (perm) => {
+          if (!perm || !this.permissions) return true;
+          return evaluatePermission(perm, this.permissions) === 'editable';
+        },
+      });
+      const prefix = meta.fullPath.includes('.')
+        ? meta.fullPath.slice(0, meta.fullPath.lastIndexOf('.'))
+        : '';
+      for (const [rawTarget, lockState] of Object.entries(patch.readOnlyMap)) {
+        const targetPath =
+          prefix && !rawTarget.startsWith('$root.')
+            ? `${prefix}.${rawTarget}`
+            : rawTarget.replace(/^\$root\./, '');
+        this.fieldLocks[targetPath] = lockState;
+      }
+    }
   }
 
   getSnapshot = (): FormStoreSnapshot => this.snapshot;
@@ -146,6 +184,66 @@ export class FormStore {
   };
 
   isTouched = (path: string): boolean => Boolean(this.snapshot.touched[path]);
+
+  getFieldLock = (path: string): FieldLockState | undefined => this.fieldLocks[path];
+
+  unlockField = (path: string): void => {
+    if (!this.fieldLocks[path]) return;
+    this.fieldLocks = { ...this.fieldLocks, [path]: { locked: false } };
+    this.emitPaths(new Set([path]));
+  };
+
+  applySelectionBindings(
+    sourcePath: string,
+    selectedValue: unknown,
+    bindings: readonly SelectionBindingSchema[],
+    selectedRecord: Record<string, unknown> | null,
+    isInitialLoad = false
+  ): void {
+    const patch = resolveSelectionBindings({
+      selectedValue,
+      selectedRecord,
+      bindings,
+      isInitialLoad,
+      canUnlockCheck: (perm) => {
+        if (!perm || !this.permissions) return true;
+        return evaluatePermission(perm, this.permissions) === 'editable';
+      },
+    });
+
+    const prefix = sourcePath.includes('.')
+      ? sourcePath.slice(0, sourcePath.lastIndexOf('.'))
+      : '';
+    const resolveTarget = (t: string) =>
+      prefix && !t.startsWith('$root.') ? `${prefix}.${t}` : t.replace(/^\$root\./, '');
+
+    let nextValues = this.snapshot.values;
+    const mutatedPaths = new Set<string>([sourcePath]);
+
+    for (const [rawTarget, nextVal] of Object.entries(patch.valuesToSet)) {
+      const targetPath = this.resolveRowIdPath(resolveTarget(rawTarget));
+      nextValues = setByPath(nextValues, targetPath, nextVal);
+      mutatedPaths.add(targetPath);
+    }
+
+    for (const [rawTarget, lockState] of Object.entries(patch.readOnlyMap)) {
+      const targetPath = resolveTarget(rawTarget);
+      this.fieldLocks = { ...this.fieldLocks, [targetPath]: lockState };
+      mutatedPaths.add(targetPath);
+    }
+
+    const computeRes = runComputeGraph(nextValues, collectComputeNodes(this.schema.layout, nextValues));
+    nextValues = computeRes.values;
+    this.snapshot = {
+      ...this.snapshot,
+      values: nextValues,
+      lastComputeResult: {
+        cyclesDetected: computeRes.cyclesDetected,
+        executionOrder: computeRes.executionOrder,
+      },
+    };
+    this.emitPaths(mutatedPaths);
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.globalListeners.add(listener);

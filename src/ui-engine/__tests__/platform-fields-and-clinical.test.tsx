@@ -639,4 +639,80 @@ describe('Pagination Sync, URL/State Modes, Animated Overlays, Missed Fields & C
     fireEvent.click(within(regions[0]).getByRole('button', { name: 'Clear' }));
     expect(screen.queryByRole('region', { name: 'Selected rows bulk actions' })).toBeNull();
   });
+
+  it('preserves user columnWidths & page across non-destructive schema updates and batches multi-param URL updates', async () => {
+    const schema: TableSchema = {
+      id: 'non-destructive-sync',
+      mode: 'fe',
+      pageSize: 2,
+      persistence: 'none',
+      stateSync: 'state',
+      enableColumnResize: true,
+      enableColumnBorders: false,
+      columns: [
+        { id: 'code', header: 'Code', width: 120 },
+        { id: 'name', header: 'Name' },
+      ],
+      data: [
+        { id: '1', code: 'C1', name: 'One' },
+        { id: '2', code: 'C2', name: 'Two' },
+        { id: '3', code: 'C3', name: 'Three' },
+        { id: '4', code: 'C4', name: 'Four' },
+      ],
+    };
+
+    const { container, rerender } = render(
+      <UIControlProvider config={uiControlConfig} scope="container">
+        <EngineProvider>
+          <DataTableBlock schema={schema} stateSync="state" />
+        </EngineProvider>
+      </UIControlProvider>
+    );
+
+    // Move to page 2 and resize Code column to 210px
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    expect(screen.getByText('C3')).toBeTruthy();
+
+    const resizeHandle = screen.getByRole('separator', { name: 'Resize Code column' });
+    fireEvent.mouseDown(resizeHandle, { clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 190 });
+    fireEvent.mouseUp(window, { clientX: 190 });
+    expect(screen.getByRole('columnheader', { name: /Code/i }).style.width).toBe('210px');
+
+    // Rerender with new schema identity (enableColumnBorders + enableStripedRows toggled)
+    rerender(
+      <UIControlProvider config={uiControlConfig} scope="container">
+        <EngineProvider>
+          <DataTableBlock
+            schema={{ ...schema, enableColumnBorders: true, enableStripedRows: true }}
+            stateSync="state"
+          />
+        </EngineProvider>
+      </UIControlProvider>
+    );
+
+    // Both page 2 AND resized width 210px survive schema identity update!
+    expect(screen.getByText('C3')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: /Code/i }).style.width).toBe('210px');
+    expect(container.querySelector('table')?.getAttribute('data-column-borders')).toBe('true');
+
+    // Verify microtask URL batcher merges two synchronous updates cleanly
+    const { scheduleBatchedUrlQueryUpdates } = await import('../core/engines/table-engine/url-params');
+    scheduleBatchedUrlQueryUpdates({ mod: 'accounting' });
+    scheduleBatchedUrlQueryUpdates({ route: 'ac-gl', detail: 'inv-1' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(window.location.search).toContain('mod=accounting');
+    expect(window.location.search).toContain('route=ac-gl');
+    expect(window.location.search).toContain('detail=inv-1');
+  });
+
+  it('blocks Shift+/ shortcuts modal while Yafei SignInPage auth portal is active', () => {
+    window.history.replaceState(null, '', `${window.location.pathname}?auth=login`);
+    render(<YafeiCommandCenterPage />);
+    expect(screen.getByText('Welcome back!')).toBeTruthy();
+    fireEvent.keyDown(window, { key: '?', shiftKey: true });
+    expect(screen.queryByRole('dialog', { name: /Keyboard Shortcuts/i })).toBeNull();
+  });
 });

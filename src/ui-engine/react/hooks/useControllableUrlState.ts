@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { readUrlQueryParam, updateUrlQueryParams } from '../../core/engines/table-engine/url-params';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  readUrlQueryParam,
+  updateUrlQueryParams,
+} from '../../core/engines/table-engine/url-params';
 import type { StateSyncMode } from '../../core/engines/control-engine/types';
 import { useUIControl } from '../providers/UIControlProvider';
 
@@ -67,6 +70,8 @@ export function useSyncedState<T>(options: UseSyncedStateOptions<T>): [T, (next:
 
   const [internalValue, setInternalValue] = useState<T>(() => readFromUrl());
   const currentValue = controlledValue !== undefined ? controlledValue : internalValue;
+  const latestValueRef = useRef<T>(currentValue);
+  latestValueRef.current = currentValue;
 
   const writeUrl = useCallback(
     (val: T) => {
@@ -100,17 +105,17 @@ export function useSyncedState<T>(options: UseSyncedStateOptions<T>): [T, (next:
 
       if (controlledValue !== undefined) {
         const next = resolveNext(controlledValue);
+        latestValueRef.current = next;
         onControlledChange?.(next);
         writeUrl(next);
         return;
       }
 
-      setInternalValue((prev) => {
-        const next = resolveNext(prev);
-        onControlledChange?.(next);
-        writeUrl(next);
-        return next;
-      });
+      const next = resolveNext(latestValueRef.current);
+      latestValueRef.current = next;
+      setInternalValue(next);
+      onControlledChange?.(next);
+      writeUrl(next);
     },
     [controlledValue, onControlledChange, writeUrl]
   );

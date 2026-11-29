@@ -266,7 +266,7 @@ export function compileQuickFiltersToGroup(
 }
 
 export class TableStore<TRow extends Record<string, unknown> = Record<string, unknown>> {
-  readonly schema: TableSchema<TRow>;
+  schema: TableSchema<TRow>;
   private snapshot: TableStoreSnapshot<TRow>;
   private listeners = new Set<() => void>();
   private permissions?: PermissionContext;
@@ -369,6 +369,81 @@ export class TableStore<TRow extends Record<string, unknown> = Record<string, un
       (col) => !col.permissions || evaluatePermission(col.permissions, this.permissions) !== 'hidden'
     );
     return this.permittedColsCache;
+  }
+
+  /**
+   * Reconciles live schema prop updates (data, feature flags, default pins) without
+   * wiping user state (columnWidths, filters, sort, selectedRowIds, savedViews, page).
+   */
+  syncSchema(nextSchema: TableSchema<TRow>, options?: { emit?: boolean }) {
+    if (this.schema === nextSchema) return;
+    const prevSchema = this.schema;
+    this.schema = nextSchema;
+    this.permittedColsCache = null;
+    this.visibleColsCache = null;
+
+    let nextSnap = this.snapshot;
+    let changed = false;
+
+    if (nextSchema.mode === 'fe' && nextSchema.data !== prevSchema.data) {
+      const nextRows = nextSchema.data ?? [];
+      const maxPage = Math.max(1, Math.ceil(nextRows.length / Math.max(1, nextSnap.pageSize)));
+      nextSnap = {
+        ...nextSnap,
+        rows: nextRows,
+        totalRows: nextRows.length,
+        page: Math.min(nextSnap.page, maxPage),
+      };
+      this.filteredSortedCache = null;
+      this.processedCache = null;
+      changed = true;
+    }
+
+    if (nextSchema.columns !== prevSchema.columns) {
+      const permittedCols = this.getPermittedColumns();
+      const permittedSet = new Set(permittedCols.map((c) => c.id));
+      const cleanOrder = nextSnap.columnOrder.filter((id) => permittedSet.has(id));
+      for (const c of permittedCols) {
+        if (!cleanOrder.includes(c.id)) cleanOrder.push(c.id);
+      }
+      const nextVisible = nextSnap.visibleColumnIds.filter((id) => permittedSet.has(id));
+      for (const c of permittedCols) {
+        if (c.lockedVisible && !nextVisible.includes(c.id)) nextVisible.push(c.id);
+      }
+      nextSnap = {
+        ...nextSnap,
+        columnOrder: cleanOrder,
+        visibleColumnIds: nextVisible,
+        pinnedLeftIds: nextSnap.pinnedLeftIds.filter((id) => permittedSet.has(id)),
+        pinnedRightIds: nextSnap.pinnedRightIds.filter((id) => permittedSet.has(id)),
+      };
+      changed = true;
+    }
+
+    if (nextSchema.pinActionsColumn !== prevSchema.pinActionsColumn) {
+      nextSnap = {
+        ...nextSnap,
+        actionsPinnedRight: Boolean(nextSchema.pinActionsColumn),
+      };
+      changed = true;
+    }
+
+    if (nextSchema.pinFirstColumns !== prevSchema.pinFirstColumns) {
+      const permittedCols = this.getPermittedColumns();
+      const left = this.computeDefaultPinnedLeft(permittedCols);
+      const leftSet = new Set(left);
+      nextSnap = {
+        ...nextSnap,
+        pinnedLeftIds: left,
+        pinnedRightIds: nextSnap.pinnedRightIds.filter((id) => !leftSet.has(id)),
+      };
+      changed = true;
+    }
+
+    if (changed) {
+      this.snapshot = nextSnap;
+      if (options?.emit !== false) this.emit();
+    }
   }
 
   getSnapshot = (): TableStoreSnapshot<TRow> => this.snapshot;

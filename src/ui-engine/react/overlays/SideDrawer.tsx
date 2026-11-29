@@ -131,7 +131,13 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
           </header>
         )}
 
-        <div className={`flex-1 min-h-0 overflow-y-auto uie-scroll-thin p-4 ${bodyClassName}`}>
+        <div
+          data-uie-scroll-viewport="true"
+          data-uie-scrollbar="thin"
+          data-uie-scroll-gutter="stable"
+          data-uie-edge-shadows="y"
+          className={`flex-1 min-h-0 overflow-y-auto uie-scroll-thin p-4 ${bodyClassName}`}
+        >
           {children}
         </div>
 

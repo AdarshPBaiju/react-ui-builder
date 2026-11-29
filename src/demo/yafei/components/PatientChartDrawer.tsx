@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ShieldAlert, X } from 'lucide-react';
 import { Badge } from '../../../ui-engine/react/primitives/BadgeAvatar';
 import { Button, IconButton } from '../../../ui-engine/react/primitives/Button';
@@ -8,12 +8,20 @@ import type { PatientRecord } from '../types';
 export const PatientChartDrawer: React.FC<{
   patient: PatientRecord;
   privacyMask: boolean;
-  orderText: string;
-  onOrderTextChange: (text: string) => void;
-  onPlaceOrder: () => void;
+  onPlaceOrder: (label: string) => void;
   onClose: () => void;
-}> = ({ patient, privacyMask, orderText, onOrderTextChange, onPlaceOrder, onClose }) => (
-  <>
+}> = ({ patient, privacyMask, onPlaceOrder, onClose }) => {
+  const [orderText, setOrderText] = useState('');
+
+  const handleSubmitOrder = () => {
+    const clean = orderText.trim();
+    if (!clean) return;
+    onPlaceOrder(clean);
+    setOrderText('');
+  };
+
+  return (
+    <>
     <header className="p-4 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] flex items-start justify-between">
       <div>
         <h2 className={`text-base font-bold ${privacyMask ? 'blur-[5px]' : ''}`}>
@@ -64,16 +72,17 @@ export const PatientChartDrawer: React.FC<{
         size="sm"
         type="text"
         clearable
-        onClear={() => onOrderTextChange('')}
+        onClear={() => setOrderText('')}
         value={orderText}
-        onChange={(e) => onOrderTextChange(e.target.value)}
+        onChange={(e) => setOrderText(e.target.value)}
         placeholder="Place rapid order (e.g. STAT CBC)…"
         wrapperClassName="flex-1"
         className="text-xs"
       />
-      <Button size="sm" onClick={onPlaceOrder}>
+      <Button size="sm" onClick={handleSubmitOrder}>
         Order
       </Button>
     </footer>
-  </>
-);
+    </>
+  );
+};

@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { ConditionRule, ComputeRule, PermissionRule } from './expression.types';
 import type { MaskingConfig } from '../engines/rule-engine/masking-engine';
+import type { SelectionBindingSchema } from '../engines/form-engine/selection-binding-engine';
 
 export type FieldType =
   | 'text'
@@ -40,12 +41,90 @@ export type FieldType =
   | 'color-gradient'
   | 'file'
   | 'code'
+  | 'richtext'
   | 'signature'
   | 'image-marker'
   | 'image-annotation'
   | 'formula'
   | 'rrule'
+  | 'table-form'
+  | 'webcam-avatar'
   | 'custom';
+
+export type TableFormEditMode =
+  | 'click-to-edit-cell'
+  | 'always-inline'
+  | 'hybrid-inline-overlay'
+  | 'row-edit-lock';
+
+export interface TableFormColumnSchema {
+  name: string;
+  type: FieldType;
+  label: string;
+  placement?: 'inline-pinned' | 'inline' | 'overlay-only';
+  width?: number;
+  minWidth?: number;
+  resizable?: boolean;
+  pinned?: 'left' | 'right' | false;
+  align?: 'left' | 'center' | 'right';
+  aggregate?: 'sum' | 'avg' | 'min' | 'max' | 'count';
+  aggregatePrecision?: number;
+  carryForwardOnAdd?: boolean;
+  allowDragFill?: boolean;
+  allowBulkEdit?: boolean;
+  excludeValuesFromSiblingRows?: boolean;
+  compute?: string;
+  required?: boolean;
+  options?: Array<{ label: string; value: string | number; disabled?: boolean }>;
+  placeholder?: string;
+  defaultValue?: unknown;
+  step?: number;
+  precision?: number;
+  currencyCode?: string;
+}
+
+export interface TableFormConfig {
+  rowKey?: string;
+  editMode?: TableFormEditMode;
+  submitPayloadMode?: 'full-array' | 'sparse-delta';
+  minRows?: number;
+  maxRows?: number;
+  allowAddRow?: boolean;
+  allowDeleteRow?: boolean;
+  allowDuplicateRow?: boolean;
+  allowReorderRows?: boolean;
+  autoAppendOnLastCell?: boolean;
+  enableColumnBorders?: boolean;
+  enableStripedRows?: boolean;
+  enableColumnResize?: boolean;
+  enableRowNumbers?: boolean;
+  enableBulkSelectAndEdit?: boolean;
+  enableExcelPaste?: boolean;
+  enableDragFill?: boolean;
+  enableQuickScanBar?: boolean;
+  enableErrorAndDirtyFilters?: boolean;
+  virtualizeAbove?: number;
+  maxBodyHeight?: number;
+  mobileFallback?: 'cards' | 'horizontal-scroll';
+  uniqueBy?: string[][];
+  balanceRules?: Array<{
+    leftField: string;
+    rightField: string;
+    precision?: number;
+    allowAutoBalanceLine?: boolean;
+  }>;
+  targetSumRules?: Array<{
+    field: string;
+    target: number | string;
+    precision?: number;
+    allowFillRemainder?: boolean;
+  }>;
+  syncTotalsToParent?: Record<
+    string,
+    { column: string; aggregate: 'sum' | 'avg' | 'min' | 'max' | 'count' }
+  >;
+  columns: TableFormColumnSchema[];
+}
 
 export type SizeHint = 'xs' | 'sm' | 'md' | 'lg' | 'full';
 
@@ -255,6 +334,14 @@ export interface FieldNode {
     loadAvailability?: (monthStart: string, monthEnd: string, signal: AbortSignal) => Promise<Array<{ date: string; reason?: string }>>;
     allowOvernightShift?: boolean;
     showPresets?: boolean;
+    timeUiMode?: 'hybrid-stepper' | 'slot-grid' | 'column-drum' | 'radial-dial';
+    allowTimeModeSwitch?: boolean;
+    quickTimePresets?: string[];
+    nudgeMinutes?: number[];
+    durationPresetsMinutes?: number[];
+    preserveDurationOnStartChange?: boolean;
+    enableSmartParse?: boolean;
+    showLocalComparisonZone?: boolean;
   };
 
   // Color
@@ -320,6 +407,73 @@ export interface FieldNode {
     maxTags?: number;
     suggestions?: string[];
     allowDuplicates?: boolean;
+  };
+  richTextConfig?: {
+    outputFormat?: 'html' | 'markdown' | 'plain-text';
+    toolbar?: Array<
+      | 'bold'
+      | 'italic'
+      | 'underline'
+      | 'heading'
+      | 'list'
+      | 'quote'
+      | 'code'
+      | 'link'
+      | 'image'
+      | 'clear'
+    >;
+    allowImages?: boolean;
+    maxLength?: number;
+    minHeightPx?: number;
+  };
+  switchConfig?: {
+    variant?:
+      | 'pill'
+      | 'slim-track'
+      | 'architectural'
+      | 'labeled-track'
+      | 'binary-toggle'
+      | 'tri-state'
+      | 'setting-row'
+      | 'card-tile';
+    size?: 'xs' | 'sm' | 'md' | 'lg';
+    intent?: 'primary' | 'success' | 'warning' | 'danger';
+    labelPosition?: 'right' | 'left';
+    description?: string;
+    onLabel?: string;
+    offLabel?: string;
+    indeterminateLabel?: string;
+    showTrackLabels?: boolean;
+    allowIndeterminate?: boolean;
+    checkedValue?: unknown;
+    uncheckedValue?: unknown;
+    indeterminateValue?: unknown;
+    enableDragScrub?: boolean;
+    asyncMode?: 'pessimistic' | 'optimistic';
+    onAsyncChange?: (nextValue: unknown) => Promise<void>;
+    safetyGuard?: {
+      mode: 'none' | 'hold' | 'confirm';
+      direction: 'on' | 'off' | 'both';
+      holdMs?: number;
+      confirmTitle?: string;
+      confirmMessage?: string;
+    };
+    revealFields?: FormLayoutNode[];
+    clearHiddenSubFields?: boolean;
+    disabledReason?: string;
+    detailDisplay?: 'badge' | 'text' | 'icon-text';
+  };
+  tableFormConfig?: TableFormConfig;
+  selectionBindings?: SelectionBindingSchema[];
+  avatarConfig?: {
+    shape?: 'circle' | 'square' | 'rounded-square';
+    sizePx?: number;
+    targetMaxKb?: number;
+    aspectRatio?: number;
+    enableWebcam?: boolean;
+    enableUpload?: boolean;
+    enableCrop?: boolean;
+    outputFormat?: 'image/webp' | 'image/jpeg' | 'image/png';
   };
 
   // Custom widget hook

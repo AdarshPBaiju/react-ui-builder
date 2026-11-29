@@ -696,7 +696,14 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
       if (parsed.hasAnyParam) nextStore.hydrateUrlState(parsed);
     }
     return nextStore;
-  }, [externalStore, schema, adapters.permissions, urlSyncEnabled]);
+    // Key store lifecycle strictly on externalStore/schema.id/permissions/urlSyncEnabled so
+    // live schema flag or data updates preserve columnWidths, filters, page & selections.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalStore, schema.id, adapters.permissions, urlSyncEnabled]);
+
+  if (!externalStore && store.schema !== schema && store.schema.id === schema.id) {
+    store.syncSchema(schema, { emit: false });
+  }
 
   useEffect(() => {
     store.setPaginationMode(paginationMode);

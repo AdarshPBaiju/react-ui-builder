@@ -36,6 +36,23 @@ export type InputSize = 'xs' | 'sm' | 'md' | 'lg';
 export type LabelPlacement = 'top' | 'left-inline' | 'floating' | 'hidden';
 export type CardSurface = 'elevated' | 'bordered' | 'glass' | 'flat' | 'brutal';
 export type DensityLevel = 'ultra-compact' | 'compact' | 'comfortable' | 'spacious';
+export type ScrollbarPreset = 'thin' | 'micro' | 'comfortable' | 'auto-hide' | 'none';
+
+export interface ScrollControlConfig {
+  defaultPreset: ScrollbarPreset;
+  thinWidthPx: number;
+  microWidthPx: number;
+  comfortableWidthPx: number;
+  thumbRadiusPx: number;
+  stableGutterOnOverlays: boolean;
+  overscrollContainOverlays: boolean;
+  enableScrollDrivenShadows: boolean;
+  enableHoverShieldOnDenseTables: boolean;
+  enableShiftWheelHorizontal: boolean;
+  smoothScrollRespectsReducedMotion: boolean;
+  restoreScrollOnTabSwitch: boolean;
+  stickToBottomThresholdPx: number;
+}
 
 export interface ColorThemeControlConfig {
   mode: ThemeMode;
@@ -331,6 +348,20 @@ export interface UIControlSlice {
     /** Global developer choice for table pagination, filters, routes & drawers: URL query params, React state, or hybrid */
     stateSyncMode: StateSyncMode;
     historyMode?: 'replace' | 'push';
+  };
+  scroll?: ScrollControlConfig;
+  switch?: {
+    defaultVariant?:
+      | 'pill'
+      | 'slim-track'
+      | 'architectural'
+      | 'labeled-track'
+      | 'binary-toggle'
+      | 'tri-state'
+      | 'setting-row'
+      | 'card-tile';
+    defaultSize?: 'xs' | 'sm' | 'md' | 'lg';
+    enableDragScrub?: boolean;
   };
 }
 

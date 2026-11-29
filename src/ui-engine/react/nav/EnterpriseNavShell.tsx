@@ -482,7 +482,7 @@ export const EnterpriseNavShell: React.FC<EnterpriseNavShellProps> = ({
 
                       <span className="inline-flex items-center gap-2.5 min-w-0">
                         <span className={`shrink-0 ${active ? 'text-blue-300' : 'text-slate-300'}`}>
-                          {dom.icon}
+                          {dom.icon as React.ReactNode}
                         </span>
                         {sidebarMode === 'pinned' && (
                           <span data-truncate-target="true" className="hidden lg:inline text-[12px] truncate">
@@ -579,7 +579,7 @@ export const EnterpriseNavShell: React.FC<EnterpriseNavShellProps> = ({
                       }`}
                     >
                       <span className="inline-flex items-center gap-2.5">
-                        {dom.icon}
+                        {dom.icon as React.ReactNode}
                         <span>{getLocalizedNavLabel(dom, direction)}</span>
                       </span>
                       {dom.badge && (
@@ -627,7 +627,7 @@ export const EnterpriseNavShell: React.FC<EnterpriseNavShellProps> = ({
                             : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-hover)]/50 font-medium'
                         }`}
                       >
-                        {mod.icon && <span className="shrink-0 opacity-85">{mod.icon}</span>}
+                        {Boolean(mod.icon) && <span className="shrink-0 opacity-85">{mod.icon as React.ReactNode}</span>}
                         <span>{label}</span>
                         {mod.badge && (
                           <span
@@ -731,7 +731,7 @@ export const EnterpriseNavShell: React.FC<EnterpriseNavShellProps> = ({
                           className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[5px] text-xs font-medium text-[var(--uie-text-secondary)] hover:bg-[var(--uie-bg-hover)] hover:text-[var(--uie-text-primary)]"
                         >
                           <span className="inline-flex items-center gap-2 truncate">
-                            {mod.icon}
+                            {mod.icon as React.ReactNode}
                             <span className="truncate">{getLocalizedNavLabel(mod, direction)}</span>
                           </span>
                           {mod.badge && (
@@ -822,7 +822,7 @@ export const EnterpriseNavShell: React.FC<EnterpriseNavShellProps> = ({
                         : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-surface)]/60 font-medium border border-transparent'
                     }`}
                   >
-                    {tab.icon && <span className="shrink-0">{tab.icon}</span>}
+                    {Boolean(tab.icon) && <span className="shrink-0">{tab.icon as React.ReactNode}</span>}
                     <span>{label}</span>
                     {tab.badge && (
                       <span
@@ -891,7 +891,7 @@ export const EnterpriseNavShell: React.FC<EnterpriseNavShellProps> = ({
                     active ? 'text-[var(--uie-accent-primary)] font-semibold' : 'text-[var(--uie-text-muted)]'
                   }`}
                 >
-                  {dom.icon}
+                  {dom.icon as React.ReactNode}
                   <span className="truncate max-w-[60px] mt-0.5">{getLocalizedNavLabel(dom, direction)}</span>
                 </EngineButton>
               );

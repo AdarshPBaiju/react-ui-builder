@@ -580,6 +580,167 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         </div>
       )}
 
+      {/* Rich Text Config */}
+      {selectedNode.type === 'richtext' && (
+        <div className="pt-2 border-t border-[var(--uie-border-subtle)] space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--uie-text-muted)]">
+            Rich Text Configuration
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Output Format</label>
+              <select
+                aria-label="Rich text output format"
+                value={selectedNode.richTextConfig?.outputFormat ?? 'html'}
+                onChange={(e) =>
+                  onUpdateField((n) => ({
+                    ...n,
+                    richTextConfig: {
+                      ...n.richTextConfig,
+                      outputFormat: e.target.value as 'html' | 'markdown' | 'plain-text',
+                    },
+                  }))
+                }
+                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              >
+                <option value="html">Sanitized HTML</option>
+                <option value="markdown">Markdown</option>
+                <option value="plain-text">Plain Text</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Min Height (px)</label>
+              <input
+                type="number"
+                min={96}
+                max={640}
+                aria-label="Rich text minimum height"
+                value={selectedNode.richTextConfig?.minHeightPx ?? 160}
+                onChange={(e) => {
+                  const num = Number(e.target.value);
+                  onUpdateField((n) => ({
+                    ...n,
+                    richTextConfig: {
+                      ...n.richTextConfig,
+                      minHeightPx: Number.isFinite(num) && num >= 96 ? num : 160,
+                    },
+                  }));
+                }}
+                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 items-end">
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Max Characters</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="Unlimited"
+                aria-label="Rich text max characters"
+                value={selectedNode.richTextConfig?.maxLength ?? ''}
+                onChange={(e) => {
+                  const raw = e.target.value.trim();
+                  const num = raw ? Number(raw) : undefined;
+                  onUpdateField((n) => ({
+                    ...n,
+                    richTextConfig: {
+                      ...n.richTextConfig,
+                      maxLength: num && num > 0 ? num : undefined,
+                    },
+                  }));
+                }}
+                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              />
+            </div>
+            <label className="inline-flex items-center gap-1.5 h-8 px-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(selectedNode.richTextConfig?.allowImages)}
+                onChange={(e) =>
+                  onUpdateField((n) => ({
+                    ...n,
+                    richTextConfig: {
+                      ...n.richTextConfig,
+                      allowImages: e.target.checked,
+                    },
+                  }))
+                }
+                className="accent-[var(--uie-accent-primary)]"
+              />
+              <span>Allow images</span>
+            </label>
+          </div>
+        </div>
+      )}
+
+      {/* Webcam Avatar Config */}
+      {selectedNode.type === 'webcam-avatar' && (
+        <div className="pt-2 border-t border-[var(--uie-border-subtle)] space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--uie-text-muted)]">
+            Webcam Avatar Configuration
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Frame Shape</label>
+              <select
+                aria-label="Avatar frame shape"
+                value={selectedNode.avatarConfig?.shape ?? 'circle'}
+                onChange={(e) =>
+                  onUpdateField((n) => ({
+                    ...n,
+                    avatarConfig: {
+                      ...n.avatarConfig,
+                      shape: e.target.value as 'circle' | 'square' | 'rounded-square',
+                    },
+                  }))
+                }
+                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              >
+                <option value="circle">Circle</option>
+                <option value="square">Square</option>
+                <option value="rounded-square">Rounded Square</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Max Size (KB)</label>
+              <input
+                type="number"
+                min={10}
+                max={2048}
+                aria-label="Avatar target max KB"
+                value={selectedNode.avatarConfig?.targetMaxKb ?? 120}
+                onChange={(e) => {
+                  const num = Number(e.target.value);
+                  onUpdateField((n) => ({
+                    ...n,
+                    avatarConfig: {
+                      ...n.avatarConfig,
+                      targetMaxKb: Number.isFinite(num) && num >= 10 ? num : 120,
+                    },
+                  }));
+                }}
+                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              />
+            </div>
+          </div>
+          <label className="inline-flex items-center gap-1.5 px-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={selectedNode.avatarConfig?.enableCrop !== false}
+              onChange={(e) =>
+                onUpdateField((n) => ({
+                  ...n,
+                  avatarConfig: { ...n.avatarConfig, enableCrop: e.target.checked },
+                }))
+              }
+              className="accent-[var(--uie-accent-primary)]"
+            />
+            <span>Enable interactive crop</span>
+          </label>
+        </div>
+      )}
+
       {/* Currency / Numeric Config */}
       {(selectedNode.type === 'currency' || selectedNode.type === 'number' || selectedNode.type === 'slider') && (
         <div className="pt-2 border-t border-[var(--uie-border-subtle)] grid grid-cols-2 gap-2">

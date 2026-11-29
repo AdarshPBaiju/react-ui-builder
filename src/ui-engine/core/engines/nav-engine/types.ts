@@ -1,5 +1,3 @@
-import type React from 'react';
-
 export type NavDirection = 'ltr' | 'rtl';
 export type SidebarDisplayMode = 'pinned' | 'compact' | 'collapsed';
 
@@ -30,7 +28,8 @@ export interface BaseEnterpriseNavNode {
   label: string;
   /** Arabic / RTL localized label when direction is 'rtl' */
   rtlLabel?: string;
-  icon?: React.ReactNode;
+  /** Optional React icon node or serializable icon identifier */
+  icon?: unknown;
   route?: string;
   badge?: NavBadgeSpec;
   /** Higher value keeps item visible when horizontal width overflows */

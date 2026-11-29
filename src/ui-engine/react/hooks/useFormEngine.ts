@@ -21,6 +21,15 @@ export function useFormFieldValue<T = unknown>(store: FormStore, path: string): 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+export function useFormFieldLock(store: FormStore, path: string) {
+  const subscribe = useCallback(
+    (cb: () => void) => store.subscribePath(path, cb),
+    [store, path]
+  );
+  const getSnapshot = useCallback(() => store.getFieldLock(path), [store, path]);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
 export function useFieldIssues(store: FormStore, path: string): FormIssue[] {
   const subscribe = useCallback(
     (cb: () => void) => store.issueStore.subscribePath(path, cb),

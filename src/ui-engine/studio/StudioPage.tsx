@@ -82,6 +82,9 @@ const STUDIO_PALETTE: StudioPaletteItem[] = [
   { kind: 'field', type: 'switch', label: 'Toggle Switch', colSpan: 4, category: 'Choice' },
   { kind: 'field', type: 'checkbox', label: 'Styled Checkbox', colSpan: 4, category: 'Choice' },
   { kind: 'field', type: 'phone', label: 'International Phone', colSpan: 6, category: 'Rich' },
+  { kind: 'field', type: 'richtext', label: 'Rich Text Editor', colSpan: 12, category: 'Rich' },
+  { kind: 'field', type: 'table-form', label: 'Editable TableForm', colSpan: 12, category: 'Rich' },
+  { kind: 'field', type: 'webcam-avatar', label: 'Webcam Profile Avatar', colSpan: 6, category: 'Media' },
   { kind: 'field', type: 'date', label: 'Date Picker Popup', colSpan: 6, category: 'Temporal' },
   { kind: 'field', type: 'datetime', label: 'DateTime (UTC Control)', colSpan: 6, category: 'Temporal' },
   { kind: 'field', type: 'date-range', label: 'Date Range + Presets', colSpan: 6, category: 'Temporal' },
@@ -295,6 +298,29 @@ function buildNodeFromPalette(item: StudioPaletteItem, seq: number): FormLayoutN
     fileConfig:
       item.type === 'file'
         ? { accept: ['.pdf', '.png', '.jpg', '.webp', '.csv', '.xlsx', '.docx', '.json'], multiple: true }
+        : undefined,
+    richTextConfig:
+      item.type === 'richtext'
+        ? { outputFormat: 'html', minHeightPx: 160, allowImages: false }
+        : undefined,
+    tableFormConfig:
+      item.type === 'table-form'
+        ? {
+            editMode: 'click-to-edit-cell',
+            enableColumnBorders: true,
+            enableDragFill: true,
+            enableBulkSelectAndEdit: true,
+            columns: [
+              { name: 'item', type: 'text', label: 'Item', required: true },
+              { name: 'qty', type: 'number', label: 'Qty', defaultValue: 1, aggregate: 'sum', aggregatePrecision: 0 },
+              { name: 'rate', type: 'currency', label: 'Rate', defaultValue: 0 },
+              { name: 'total', type: 'currency', label: 'Total', compute: 'qty * rate', aggregate: 'sum', aggregatePrecision: 2 },
+            ],
+          }
+        : undefined,
+    avatarConfig:
+      item.type === 'webcam-avatar'
+        ? { shape: 'circle', sizePx: 256, targetMaxKb: 100, enableWebcam: true, enableCrop: true }
         : undefined,
   };
 }

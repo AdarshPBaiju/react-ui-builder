@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Eye, EyeOff, Loader2, Lock } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Lock, Unlock } from 'lucide-react';
 import type { FieldNode } from '../../core/schemas/form.schema';
 import type { FormIssue } from '../../core/engines/validation-engine/issue-store';
+import type { FieldLockState } from '../../core/engines/form-engine/selection-binding-engine';
 import { applyIdMask, type MaskingConfig } from '../../core/engines/rule-engine/masking-engine';
 import { canRevealMaskedValue } from '../../core/engines/rule-engine/permissions';
 import { useEngine } from '../providers/EngineProvider';
@@ -20,6 +21,8 @@ export interface FieldWrapperProps {
   displayMode?: 'edit' | 'detail' | 'inline-edit';
   issues: FormIssue[];
   onQuickFix?: (issue: FormIssue) => void;
+  lockState?: FieldLockState;
+  onUnlockField?: () => void;
   children: (ctx: { inputId: string; describedById?: string; hasError: boolean; variantClass: string }) => React.ReactNode;
 }
 
@@ -32,6 +35,8 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   displayMode = 'edit',
   issues,
   onQuickFix,
+  lockState,
+  onUnlockField,
   children,
 }) => {
   const { adapters } = useEngine();
@@ -190,7 +195,13 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
     );
   }
 
-  if (displayMode === 'detail') {
+  if (
+    displayMode === 'detail' &&
+    field.type !== 'richtext' &&
+    field.type !== 'table-form' &&
+    field.type !== 'webcam-avatar' &&
+    !(field.type === 'switch' && field.switchConfig)
+  ) {
     return (
       <div data-field-path={path} className="space-y-1 py-1.5 border-b border-[var(--uie-border-subtle)]/70">
         <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--uie-text-muted)]">
@@ -213,22 +224,46 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
 
   const labelEl =
     placement !== 'hidden' ? (
-      <label
-        htmlFor={inputId}
-        className="uie-field-label text-xs font-semibold tracking-[-0.01em] flex items-center gap-1.5 select-none"
-      >
-        <span>
-          {field.label}
-          {reqIndicator()}
-        </span>
-        {field.helpTooltip && (
-          <Tooltip content={field.helpTooltip}>
-            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold bg-[var(--uie-bg-subtle)] text-[var(--uie-text-secondary)] border border-[var(--uie-border-default)] hover:border-[var(--uie-accent-primary)] hover:text-[var(--uie-accent-primary)] transition-colors cursor-help">
-              ?
-            </span>
-          </Tooltip>
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <label
+          htmlFor={inputId}
+          className="uie-field-label text-xs font-semibold tracking-[-0.01em] flex items-center gap-1.5 select-none"
+        >
+          <span>
+            {field.label}
+            {reqIndicator()}
+          </span>
+          {field.helpTooltip && (
+            <Tooltip content={field.helpTooltip}>
+              <span className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold bg-[var(--uie-bg-subtle)] text-[var(--uie-text-secondary)] border border-[var(--uie-border-default)] hover:border-[var(--uie-accent-primary)] hover:text-[var(--uie-accent-primary)] transition-colors cursor-help">
+                ?
+              </span>
+            </Tooltip>
+          )}
+        </label>
+        {lockState?.locked && (
+          <span
+            title={lockState.reason ?? 'Auto-filled & locked'}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--uie-bg-subtle)] text-[10px] font-medium text-[var(--uie-text-secondary)] border border-[var(--uie-border-subtle)]"
+          >
+            <Lock className="w-2.5 h-2.5" />
+            <span>{lockState.reason ?? 'Synced'}</span>
+            {lockState.canUnlock && onUnlockField && (
+              <EngineButton
+                aria-label={`Unlock ${field.label}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onUnlockField();
+                }}
+                className="ml-0.5 text-[var(--uie-accent-primary)] hover:underline inline-flex items-center"
+              >
+                <Unlock className="w-2.5 h-2.5" />
+              </EngineButton>
+            )}
+          </span>
         )}
-      </label>
+      </div>
     ) : null;
 
   const hasAddons = Boolean(field.prefix || field.suffix);
