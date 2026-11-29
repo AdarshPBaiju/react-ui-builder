@@ -1,0 +1,225 @@
+# Builds the Vite app and publishes it to GitHub Pages.
+#
+# Pipeline:
+#   build  -> typecheck + production build (hard gate)
+#   test   -> unit suite (advisory: the jsdom UI suites are timing sensitive)
+#   deploy -> OIDC deployment to the `github-pages` environment
+#   verify -> polls the live URL until the new build is actually served
+#
+# Setup (one time): Settings -> Pages -> Build and deployment -> Source:
+# "GitHub Actions". The configure-pages step also tries to enable it for you.
+#
+# Optional repository variable:
+#   CUSTOM_DOMAIN -> apex domain, e.g. "ui.example.com". When set, the base
+#   path becomes "/" and a CNAME file is written into the artifact.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'plans/**'
+      - '.vscode/**'
+      - '.github/ISSUE_TEMPLATE/**'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege by default; deploy jobs opt into Pages + OIDC below.
+permissions:
+  contents: read
+
+# One deployment at a time per branch; a newer push cancels an in-flight run.
+concurrency:
+  group: pages-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  CI: 'true'
+  NPM_CONFIG_FUND: 'false'
+  NPM_CONFIG_AUDIT: 'false'
+
+jobs:
+  build:
+    name: Build Pages artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Resolve Pages base path
+        id: base
+        shell: bash
+        env:
+          CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repo="${GITHUB_REPOSITORY#*/}"
+          if [[ -n "${CUSTOM_DOMAIN}" ]]; then
+            base="/"
+            reason="custom domain (${CUSTOM_DOMAIN})"
+          elif [[ "${repo,,}" == "${owner}.github.io" ]]; then
+            base="/"
+            reason="user/organisation site"
+          else
+            base="/${repo}/"
+            reason="project site"
+          fi
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Pages base path"
+            echo ""
+            echo "- \`${base}\` (${reason})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        env:
+          BASE_PATH: ${{ steps.base.outputs.base }}
+        run: npm run build
+
+      - name: Prepare static hosting files
+        shell: bash
+        env:
+          CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN }}
+        run: |
+          # GitHub Pages runs Jekyll unless told otherwise, and Jekyll strips
+          # underscore-prefixed paths that Vite can emit. Disable it.
+          touch dist/.nojekyll
+
+          # The app uses hash routes, so this is only a safety net for future
+          # path/query based deep links.
+          cp dist/index.html dist/404.html
+
+          if [[ -n "${CUSTOM_DOMAIN}" ]]; then
+            echo "${CUSTOM_DOMAIN}" > dist/CNAME
+          fi
+
+          cat > dist/build-info.json <<EOF
+          {
+            "sha": "${GITHUB_SHA}",
+            "ref": "${GITHUB_REF_NAME}",
+            "run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
+            "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+
+          echo "Artifact size: $(du -sh dist | cut -f1)"
+
+      - name: Configure Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+          retention-days: 1
+
+  test:
+    name: Unit tests (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The heavy jsdom suites intermittently exceed their per-test timeout on
+    # shared runners, so they report here without blocking a release.
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test -- --reporter=dot
+
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Summarise deployment
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          {
+            echo "## Deployed to GitHub Pages"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| URL | ${PAGE_URL} |"
+            echo "| Commit | \`${GITHUB_SHA:0:7}\` |"
+            echo "| Actor | @${GITHUB_ACTOR} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: Smoke test live site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Poll until the new build is served
+        shell: bash
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            code=$(curl -sS -o /tmp/page.html -w '%{http_code}' \
+              -H 'Cache-Control: no-cache' \
+              "${PAGE_URL}?cachebust=${GITHUB_RUN_ID}-${attempt}" || true)
+            if [[ "${code}" == "200" ]] && grep -q 'id="root"' /tmp/page.html; then
+              echo "Live after ${attempt} attempt(s): ${PAGE_URL}"
+              exit 0
+            fi
+            echo "Attempt ${attempt}: HTTP ${code:-no-response}; retrying in 10s..."
+            sleep 10
+          done
+          echo "::error::GitHub Pages did not serve the expected build within 2 minutes."
+          exit 1

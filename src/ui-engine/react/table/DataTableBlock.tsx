@@ -58,6 +58,7 @@ import { EngineCheckbox, EngineInput, EngineNumberInput } from '../primitives/En
 import { StyledSelect } from '../primitives/StyledSelect';
 import { CopyableText } from '../primitives/NavigationPrimitives';
 import { Pagination } from '../primitives/Pagination';
+import { ChartSparkline } from '../../plugins/charts/chart-js';
 import { ColumnChooser } from './ColumnChooser';
 import {
   FilterBuilder,
@@ -1323,20 +1324,13 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     }
     if (col.format === 'sparkline' && Array.isArray(raw)) {
       const nums = raw.map(Number);
-      const max = Math.max(1, ...nums);
-      const min = Math.min(...nums);
-      const span = Math.max(1, max - min);
-      const d = nums
-        .map((n, i) => {
-          const x = nums.length <= 1 ? 0 : (i / (nums.length - 1)) * 60;
-          const y = 14 - ((n - min) / span) * 12;
-          return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-        })
-        .join(' ');
       return (
-        <svg viewBox="0 0 60 16" className="w-16 h-4 text-[var(--uie-accent-primary)]" fill="none">
-          <path d={d} stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <ChartSparkline
+          values={nums}
+          color="var(--uie-accent-primary)"
+          className="w-16 h-4"
+          ariaLabel="Trend sparkline"
+        />
       );
     }
     if (col.format === 'masked-id') {

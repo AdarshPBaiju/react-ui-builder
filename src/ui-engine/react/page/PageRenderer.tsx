@@ -32,6 +32,7 @@ import { Card } from '../primitives/SurfacePrimitives';
 import { FormRenderer } from '../form/FormRenderer';
 import { DataTableBlock } from '../table/DataTableBlock';
 import { ChartBlock } from '../../plugins/charts/ChartBlock';
+import { ChartSparkline } from '../../plugins/charts/chart-js';
 import { EngineErrorBoundary } from '../form/ErrorBoundary';
 
 export class PageStateStore {
@@ -81,20 +82,6 @@ function renderQuickIcon(icon?: string) {
   if (icon === 'diagnostics') return <FileCheck2 className="w-4 h-4" />;
   if (icon === 'shield') return <Shield className="w-4 h-4" />;
   return <Bolt className="w-4 h-4" />;
-}
-
-function buildSparklinePath(values: number[]): string {
-  if (values.length === 0) return '';
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const span = Math.max(1, max - min);
-  return values
-    .map((v, i) => {
-      const x = values.length <= 1 ? 0 : Math.round((i / (values.length - 1)) * 120);
-      const y = Math.round(14 - ((v - min) / span) * 12);
-      return `${i === 0 ? 'M' : 'L'}${x} ${y}`;
-    })
-    .join(' ');
 }
 
 export const PageRenderer: React.FC<{
@@ -235,15 +222,14 @@ export const PageRenderer: React.FC<{
             {block.metrics.map((m) => {
               const bound = m.bindPath ? getByPath(pageState, m.bindPath) : undefined;
               const display = bound !== undefined ? bound : m.value ?? '0';
-              const sparkPath = m.sparkline ? buildSparklinePath(m.sparkline) : '';
-              const toneColor =
+              const sparkColor =
                 m.tone === 'warning'
-                  ? 'text-[var(--uie-warning)]'
+                  ? 'var(--uie-warning)'
                   : m.tone === 'danger'
-                    ? 'text-[var(--uie-danger)]'
+                    ? 'var(--uie-danger)'
                     : m.tone === 'primary'
-                      ? 'text-[var(--uie-accent-primary)]'
-                      : 'text-[var(--uie-success)]';
+                      ? 'var(--uie-accent-primary)'
+                      : 'var(--uie-success)';
 
               return (
                 <Card key={m.id} className="relative overflow-hidden">
@@ -342,11 +328,14 @@ export const PageRenderer: React.FC<{
                     </div>
                   )}
 
-                  {sparkPath && (
+                  {m.sparkline && m.sparkline.length > 0 && (
                     <div className="w-full h-4 mt-2.5">
-                      <svg viewBox="0 0 120 16" preserveAspectRatio="none" className={`w-full h-full ${toneColor}`} fill="none">
-                        <path d={sparkPath} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <ChartSparkline
+                        values={m.sparkline}
+                        color={sparkColor}
+                        className="w-full h-full"
+                        ariaLabel={`${m.label} trend`}
+                      />
                     </div>
                   )}
 

@@ -251,7 +251,9 @@ export const ShowcaseFormsView: React.FC = () => {
       <FormRenderer
         schema={CUSTOM_INPUT_GALLERY_SCHEMA}
         store={galleryStore}
-        onSubmit={() => pushToast({ tone: 'success', title: 'Custom Input Palette verified cleanly!' })}
+        onSubmit={() => {
+          pushToast({ tone: 'success', title: 'Custom Input Palette verified cleanly!' });
+        }}
       />
 
       {/* Main Comprehensive Schema Form */}

@@ -216,6 +216,8 @@ export const ShowcaseOverviewView: React.FC = () => {
                 categories={SHOWCASE_AREA_CATEGORIES}
                 series={SHOWCASE_AREA_SERIES}
                 highlightIndex={5}
+                allowTypeSwitch
+                allowExportPng
               />
             </div>
             <ChartBlock
@@ -224,14 +226,18 @@ export const ShowcaseOverviewView: React.FC = () => {
               subtitle="Enterprise cost centers"
               segments={SHOWCASE_DONUT_SEGMENTS}
               donutCenter={{ label: 'Annualized', value: '$4.82M', delta: '+14.8%' }}
+              allowTypeSwitch
+              allowExportPng
             />
           </div>
 
           <ChartBlock
             variant="bar"
             title="Quarterly Cashflow Settlement Bars ($k)"
-            subtitle="Click bars or switch CVD mode to verify perceptual separation"
+            subtitle="Click bars, switch chart type, or toggle CVD mode to verify perceptual separation"
             data={SHOWCASE_BAR_DATA}
+            allowTypeSwitch
+            allowExportPng
           />
 
           {/* Overlays, Document Viewer & Loading FSM Action Strip */}

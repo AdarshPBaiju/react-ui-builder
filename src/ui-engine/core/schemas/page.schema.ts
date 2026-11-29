@@ -53,12 +53,42 @@ export interface KpiMetricSchema {
   tone?: 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
 }
 
+export interface ChartPointSpec {
+  x: number;
+  y: number;
+}
+
+export interface ChartBubbleSpec extends ChartPointSpec {
+  r: number;
+}
+
 export interface ChartSeriesSpec {
   id: string;
   label: string;
-  values: number[];
+  /** Category values for bar / line / area / radar / mixed charts */
+  values?: number[];
   color?: string;
+  /** Per-dataset type override used by mixed charts */
+  type?: 'bar' | 'line';
+  /** Scatter points */
+  points?: ChartPointSpec[];
+  /** Bubble points (radius is in pixels, per Chart.js) */
+  bubbles?: ChartBubbleSpec[];
 }
+
+export type ChartKind =
+  | 'bar'
+  | 'horizontal-bar'
+  | 'stacked-bar'
+  | 'area'
+  | 'line'
+  | 'donut'
+  | 'pie'
+  | 'bubble'
+  | 'mixed'
+  | 'polar-area'
+  | 'radar'
+  | 'scatter';
 
 export interface DonutSegmentSpec {
   id: string;
@@ -71,7 +101,7 @@ export interface DonutSegmentSpec {
 export interface ChartPageBlock {
   kind: 'chart';
   id: string;
-  chartType: 'bar' | 'area' | 'line' | 'donut';
+  chartType: ChartKind;
   title: string;
   subtitle?: string;
   badge?: string;
