@@ -158,12 +158,15 @@
       margin-bottom: -10px;
       pointer-events: none;
       z-index: 5;
+      /* Base state is hidden: an inactive scroll timeline (content shorter than
+         its viewport) never applies a keyframe, so the shadow must not paint. */
+      opacity: 0;
       background: linear-gradient(
         to bottom,
         color-mix(in oklch, var(--uie-text-primary, #000) 12%, transparent),
         transparent
       );
-      animation: uie-shadow-top linear both;
+      animation: uie-shadow-top linear forwards;
       animation-timeline: --uie-scroll-y;
       animation-range: 0px 18px;
     }

@@ -572,14 +572,19 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
   const canvasSupported = canRenderCanvasChart();
 
   const chartSummary = useMemo(() => {
-    if (isRadialSegments) return segments.map((s) => `${s.label}: ${s.value}`).join('; ');
+    const center = donutCenter
+      ? `${donutCenter.label}: ${donutCenter.value}${donutCenter.delta ? ` (${donutCenter.delta})` : ''}`
+      : '';
+    if (isRadialSegments) {
+      return [center, segments.map((s) => `${s.label}: ${s.value}`).join('; ')].filter(Boolean).join('; ');
+    }
     if (series.length > 0) {
       return series
         .map((s) => `${s.label}: ${(s.values ?? []).join(', ') || `${s.points?.length ?? 0} points`}`)
         .join('; ');
     }
     return data.map((d) => `${d.label}: ${d.value}`).join('; ');
-  }, [isRadialSegments, segments, series, data]);
+  }, [isRadialSegments, segments, series, data, donutCenter]);
 
   const switchableOptions: ChartVariant[] = isRadialSegments
     ? ['donut', 'pie', 'polar-area']
@@ -587,12 +592,14 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
       ? ['area', 'line', 'stacked-bar', 'mixed', 'radar', 'scatter', 'bubble']
       : ['bar', 'horizontal-bar', 'area', 'radar', 'scatter', 'bubble'];
 
-  const canvasHeight = heightPx ?? (isRadialSegments ? 196 : isMultiSeries ? 250 : 196);
+  // One shared default keeps every chart type the same height; blocks that
+  // fill a stretched card (DashboardCanvas) grow from this as a minimum.
+  const canvasHeight = heightPx ?? 240;
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {(title || subtitle || badge || metricTabs || granularityTabs || allowTypeSwitch || allowExportPng) && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex shrink-0 flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               {title && <h3 className="text-sm font-bold text-[var(--uie-text-primary)]">{title}</h3>}
@@ -607,7 +614,7 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {allowTypeSwitch && (
-              <div className="inline-flex items-center rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 text-[10px]">
+              <div className="inline-flex max-w-full flex-wrap items-center rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 text-[10px]">
                 {switchableOptions.map((opt) => (
                   <EngineButton
                     key={opt}
@@ -625,7 +632,7 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
             )}
 
             {metricTabs && metricTabs.length > 0 && (
-              <div className="inline-flex items-center rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 text-[11px]">
+              <div className="inline-flex max-w-full flex-wrap items-center rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 text-[11px]">
                 {metricTabs.map((tab, idx) => (
                   <button
                     key={tab}
@@ -644,7 +651,7 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
             )}
 
             {granularityTabs && granularityTabs.length > 0 && (
-              <div className="inline-flex items-center rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 text-[11px]">
+              <div className="inline-flex max-w-full flex-wrap items-center rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 text-[11px]">
                 {granularityTabs.map((g, idx) => (
                   <button
                     key={g}
@@ -678,8 +685,8 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
 
       {/* Chart.js Canvas Viewport */}
       <div
-        className="relative w-full overflow-hidden rounded-[var(--uie-radius-md)]"
-        style={{ height: canvasHeight }}
+        className="relative w-full flex-1 overflow-hidden rounded-[var(--uie-radius-md)]"
+        style={{ minHeight: canvasHeight }}
       >
         {canvasSupported ? (
           <canvas ref={canvasRef} role="img" aria-label={title ?? `${liveVariant} chart`} />
@@ -687,16 +694,26 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
           <div
             role="img"
             aria-label={`${title ?? `${liveVariant} chart`}. ${chartSummary}`}
-            className="h-full w-full flex items-center justify-center text-center text-[11px] font-mono text-[var(--uie-text-muted)]"
+            className="h-full w-full flex flex-col items-center justify-center gap-1 text-center text-[11px] font-mono text-[var(--uie-text-muted)]"
           >
-            {chartSummary || `${liveVariant} chart`}
+            {isRadialSegments && donutCenter ? (
+              <div className="flex flex-col items-center leading-tight">
+                <span className="text-[9px] uppercase tracking-wider">{donutCenter.label}</span>
+                <span className="text-lg font-bold text-[var(--uie-text-primary)]">{donutCenter.value}</span>
+                {donutCenter.delta && (
+                  <span className="text-[10px] text-[var(--uie-success)]">{donutCenter.delta}</span>
+                )}
+              </div>
+            ) : (
+              <span>{chartSummary || `${liveVariant} chart`}</span>
+            )}
           </div>
         )}
       </div>
 
       {/* Category Quick-Inspect Strip for Multi-Series */}
       {isMultiSeries && liveVariant !== 'scatter' && liveVariant !== 'bubble' && categories.length > 0 && (
-        <div className="flex items-center justify-between text-[10px] font-mono text-[var(--uie-text-muted)] px-1">
+        <div className="flex shrink-0 items-center justify-between text-[10px] font-mono text-[var(--uie-text-muted)] px-1">
           {categories.map((cat, i) => (
             <button
               key={cat}
@@ -714,7 +731,7 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
 
       {/* Multi-Series Footer Legend */}
       {isMultiSeries && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)] text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)] text-xs">
           <div className="flex flex-wrap items-center gap-4">
             {effectiveSeries.map((s) => (
               <span key={s.id} className="inline-flex items-center gap-1.5 font-medium text-[var(--uie-text-primary)]">
@@ -731,7 +748,7 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
 
       {/* Radial Breakdown Legend Pills */}
       {isRadialSegments && segments.length > 0 && (
-        <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+        <div className="grid shrink-0 grid-cols-2 gap-1.5 font-mono text-[11px]">
           {segments.map((seg, idx) => {
             const color = seg.color ?? palette[idx] ?? 'var(--uie-accent-primary)';
             const pct = seg.shareText ?? `${Math.round((seg.value / totalRadial) * 100)}%`;
@@ -751,7 +768,7 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
 
       {/* Conversion Pipeline Efficiency Bar */}
       {isRadialSegments && pipelineStages && pipelineStages.length > 0 && (
-        <div className="pt-2 space-y-1.5">
+        <div className="shrink-0 pt-2 space-y-1.5">
           <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--uie-text-muted)]">
             Conversion Pipeline Efficiency
           </div>

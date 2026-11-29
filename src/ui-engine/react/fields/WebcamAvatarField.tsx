@@ -350,7 +350,7 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
           )}
         </div>
 
-        <div className="space-y-2 flex-1 min-w-[200px]">
+        <div className="space-y-2 flex-1 min-w-[min(200px,100%)]">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone="neutral">{shape}</Badge>
             <Badge tone="info">Max {targetMaxKb} KB</Badge>

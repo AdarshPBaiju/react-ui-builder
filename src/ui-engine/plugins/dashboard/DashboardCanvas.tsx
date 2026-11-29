@@ -91,7 +91,10 @@ export const DashboardCanvas: React.FC<{
         </div>
       )}
 
-      <div className="uie-grid" style={{ '--uie-grid-cols': 12 } as React.CSSProperties}>
+      <div
+        className="uie-grid"
+        style={{ '--uie-grid-cols': 12, '--uie-grid-align': 'stretch' } as React.CSSProperties}
+      >
         {widgets.map((w, idx) => (
           <div
             key={w.id}
@@ -99,6 +102,7 @@ export const DashboardCanvas: React.FC<{
             style={{ '--uie-col-span': w.colSpan } as React.CSSProperties}
           >
             <Card
+              className="h-full flex flex-col"
               title={w.title}
               headerActions={
                 editMode ? (

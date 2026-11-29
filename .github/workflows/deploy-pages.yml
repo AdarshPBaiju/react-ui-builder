@@ -167,11 +167,11 @@ jobs:
               echo "Pages is not enabled for \`${GITHUB_REPOSITORY}\`."
             fi
             echo ""
-            echo "**Fix (one time):** Settings → Pages → Build and deployment → **Source: GitHub Actions**, then re-run this workflow."
+            echo "**Fix (one time):** open https://github.com/${GITHUB_REPOSITORY}/settings/pages → **Build and deployment** → **Source: GitHub Actions**, then re-run this workflow."
             echo ""
             echo "To let CI do this automatically, add a \`PAGES_TOKEN\` repository secret: a PAT with **Administration: write** and **Pages: write**."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::Pages is not configured for GitHub Actions deployments. Set Settings -> Pages -> Source to 'GitHub Actions', or provide a PAGES_TOKEN secret."
+          echo "::error::Pages is not configured for GitHub Actions deployments. Enable it at https://github.com/${GITHUB_REPOSITORY}/settings/pages (Source: GitHub Actions), or provide a PAGES_TOKEN secret."
           exit 1
 
       - name: Upload Pages artifact

@@ -419,8 +419,8 @@ export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onB
           </div>
         }
         headerExtras={
-          <div className="flex items-center gap-1">
-            <div className="hidden 2xl:inline-flex items-center gap-0.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5">
+          <div className="flex items-center gap-1 shrink-0 min-w-0">
+            <div className="hidden 2xl:inline-flex items-center gap-0.5 shrink-0 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5">
               <Palette className="w-3 h-3 text-[var(--uie-text-muted)] mx-1" />
               {(Object.keys(SHOWCASE_SKINS) as ShowcaseSkinId[]).map((id) => (
                 <EngineButton
@@ -439,9 +439,11 @@ export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onB
             {onBackToMain && (
               <EngineButton
                 onClick={onBackToMain}
-                className="px-2.5 py-1.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] text-xs font-medium text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-subtle)] inline-flex items-center gap-1"
+                aria-label="Return to Apps Hub"
+                title="Return to Apps Hub"
+                className="px-2.5 py-1.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] text-xs font-medium text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-subtle)] inline-flex items-center gap-1 shrink-0"
               >
-                <ArrowLeft className="w-3.5 h-3.5" /> Hub
+                <ArrowLeft className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Hub</span>
               </EngineButton>
             )}
           </div>

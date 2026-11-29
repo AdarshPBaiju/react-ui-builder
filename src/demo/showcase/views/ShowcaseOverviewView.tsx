@@ -207,7 +207,7 @@ export const ShowcaseOverviewView: React.FC = () => {
 
           {/* Multi-Chart Suite */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 flex flex-col min-h-0">
               <ChartBlock
                 variant="area"
                 title="Consolidated ERP Revenue vs OpEx"

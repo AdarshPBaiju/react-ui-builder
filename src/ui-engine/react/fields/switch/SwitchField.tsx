@@ -571,11 +571,11 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
   const isRowOrCard = variant === 'setting-row' || variant === 'card-tile';
 
   return (
-    <div className={`space-y-2 ${classNames?.root ?? ''}`}>
+    <div className={`space-y-2 min-w-0 ${classNames?.root ?? ''}`}>
       <div
         className={
           isRowOrCard
-            ? `flex items-center justify-between gap-3 px-3.5 py-3 rounded-[var(--uie-radius-md)] border transition-colors ${
+            ? `flex min-w-0 items-center justify-between gap-3 px-3.5 py-3 rounded-[var(--uie-radius-md)] border transition-colors ${
                 variant === 'card-tile'
                   ? 'bg-[var(--uie-bg-surface)] shadow-sm'
                   : 'bg-[var(--uie-bg-subtle)]/40'
@@ -584,7 +584,7 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
                   ? 'border-[var(--uie-accent-primary)]/45'
                   : 'border-[var(--uie-border-default)]'
               }`
-            : 'inline-flex items-center gap-2.5 py-1'
+            : 'inline-flex max-w-full min-w-0 items-center gap-2.5 py-1'
         }
       >
         {(isRowOrCard || cfg?.labelPosition === 'left') && (

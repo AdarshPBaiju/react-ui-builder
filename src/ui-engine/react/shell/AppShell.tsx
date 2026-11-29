@@ -526,7 +526,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           lockViewportShell ? 'sticky top-0 sm:relative z-30' : 'relative z-20'
         }`}
       >
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
           {showSidebar && (
             <IconButton
               ariaLabel="Toggle sidebar"
@@ -543,12 +543,12 @@ export const AppShell: React.FC<AppShellProps> = ({
             />
           )}
 
-          <div className="flex items-center gap-2 shrink-0 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             {brandLogo}
             <div className="leading-tight min-w-0">
               <div className="font-bold text-sm tracking-tight truncate">{brandTitle}</div>
               {brandSubtitle && (
-                <div className="hidden xl:block text-[9px] font-mono uppercase tracking-wider text-[var(--uie-text-muted)] truncate">
+                <div className="hidden min-[1600px]:block text-[9px] font-mono uppercase tracking-wider text-[var(--uie-text-muted)] truncate">
                   {brandSubtitle}
                 </div>
               )}
@@ -557,7 +557,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* 3-Segment Workspace Context Strip (Module / Business Unit / Branch) */}
           {contextSegments && contextSegments.length > 0 && (
-            <div className="hidden md:flex items-center shrink-0 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 gap-0.5">
+            <div className="hidden xl:flex items-center shrink-0 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 gap-0.5">
               {contextSegments.map((seg, si) => {
                 const open = openSegmentId === seg.id;
                 const filteredOpts = seg.options.filter(
@@ -579,11 +579,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                         className="flex items-center gap-1 xl:gap-1.5 px-1.5 xl:px-2 py-1 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-surface)] text-left transition-colors overflow-hidden"
                       >
                         {seg.icon && (
-                          <span className="hidden xl:inline-flex w-6 h-6 rounded bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] items-center justify-center shrink-0">
+                          <span className="hidden min-[1750px]:inline-flex w-6 h-6 rounded bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] items-center justify-center shrink-0">
                             {seg.icon}
                           </span>
                         )}
-                        <div className="leading-tight w-[68px] lg:w-[88px] xl:w-[116px] overflow-hidden">
+                        <div className="leading-tight w-[68px] lg:w-[80px] xl:w-[116px] overflow-hidden">
                           <div className="text-[8.5px] font-bold uppercase tracking-wider text-[var(--uie-text-muted)] truncate">
                             {seg.label}
                           </div>
@@ -647,7 +647,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               aria-label={searchPlaceholder}
               title={searchPlaceholder}
               onClick={onOpenSearch}
-              className="flex items-center justify-center lg:justify-between gap-1.5 w-8 lg:w-40 xl:w-56 shrink-0 h-8 px-0 lg:px-2.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] hover:border-[var(--uie-border-strong)] text-xs text-[var(--uie-text-muted)] transition-colors"
+              className="flex items-center justify-center lg:justify-between gap-1.5 w-8 lg:w-36 2xl:w-48 shrink-0 h-8 px-0 lg:px-2.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] hover:border-[var(--uie-border-strong)] text-xs text-[var(--uie-text-muted)] transition-colors"
             >
               <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
                 <Search className="w-3.5 h-3.5 shrink-0" />
@@ -660,7 +660,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           )}
 
           {showTopNavPills && (
-            <nav aria-label="Top navigation" className="hidden lg:flex items-center gap-1 ml-1 overflow-x-auto">
+            <nav aria-label="Top navigation" className="hidden lg:flex items-center gap-1 ml-1 min-w-0 overflow-x-auto">
               {navItems.map((item) => {
                 const active = item.id === activeNavId || hasActiveDescendant(item, activeNavId);
                 return (
@@ -681,10 +681,10 @@ export const AppShell: React.FC<AppShellProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0">
           {statusPill && (
-            <div className="hidden xl:flex">
-              <Badge tone={statusPill.tone ?? 'success'} variant="dot">
+            <div className="hidden min-[1750px]:flex shrink-0">
+              <Badge tone={statusPill.tone ?? 'success'} variant="dot" className="whitespace-nowrap">
                 {statusPill.label}
               </Badge>
             </div>
@@ -715,8 +715,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               intent="neutral"
               leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
               onClick={onOpenControlDrawer}
+              aria-label={t('shell.uiControl')}
+              title={t('shell.uiControl')}
             >
-              {t('shell.uiControl')}
+              <span className="hidden lg:inline">{t('shell.uiControl')}</span>
             </Button>
           )}
           {userProfile && (
@@ -724,10 +726,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               <EngineButton
                 onClick={() => setProfileMenuOpen((o) => !o)}
                 title={`${userProfile.name}${userProfile.role ? ` — ${userProfile.role}` : ''}`}
-                className="flex items-center gap-1.5 lg:gap-2 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)] px-1 lg:px-1.5 py-1 text-left"
+                className="flex items-center gap-1.5 lg:gap-2 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)] px-1 lg:px-1.5 py-1 text-left min-w-0"
               >
                 <Avatar name={userProfile.name} src={userProfile.avatarSrc} sizePx={28} />
-                <div className="hidden lg:flex flex-col leading-tight max-w-[104px] xl:max-w-[144px]">
+                <div className="hidden lg:flex flex-col leading-tight min-w-0 max-w-[104px] xl:max-w-[132px] 2xl:max-w-[168px]">
                   <span className="text-xs font-semibold text-[var(--uie-text-primary)] truncate">{userProfile.name}</span>
                   {userProfile.role && (
                     <span className="hidden xl:inline text-[10px] font-mono text-[var(--uie-text-muted)] truncate">{userProfile.role}</span>
