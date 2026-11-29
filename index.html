@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Enterprise Schema UI Engine</title>
+    <script>
+      /* Zero-FOUC <600B pre-paint boot script */
+      (function(){try{var k='uie-theme-mode',m=localStorage.getItem(k);if(!m){var c=document.cookie.match(/(?:^|; )uie-theme=([^;]+)/);m=c?decodeURIComponent(c[1]):'system';}var r=m==='system'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):m;var d=document.documentElement;d.setAttribute('data-uie-mode',r);d.style.colorScheme=r.indexOf('dark')!==-1||r==='dim'?'dark':'light';}catch(e){}})();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

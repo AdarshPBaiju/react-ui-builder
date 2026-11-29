@@ -1,0 +1,383 @@
+import React, { forwardRef, useEffect, useId, useRef } from 'react';
+import { Check, Minus, X } from 'lucide-react';
+import { EngineButton } from './Button';
+
+export type EngineInputSize = 'xs' | 'sm' | 'md' | 'lg';
+export type EngineInputVariant = 'outlined' | 'filled';
+
+const SIZE_CLASS: Record<EngineInputSize, string> = {
+  xs: 'uie-input-xs',
+  sm: 'uie-input-sm',
+  md: 'uie-input-md',
+  lg: 'uie-input-lg',
+};
+
+const VARIANT_CLASS: Record<EngineInputVariant, string> = {
+  outlined: 'uie-input-outlined',
+  filled: 'uie-input-filled',
+};
+
+export interface EngineInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
+  size?: EngineInputSize;
+  variant?: EngineInputVariant;
+  leadingIcon?: React.ReactNode;
+  trailingAdornment?: React.ReactNode;
+  clearable?: boolean;
+  onClear?: () => void;
+  error?: boolean;
+  wrapperClassName?: string;
+}
+
+/**
+ * Optimized UI-Engine Text/Search Input primitive:
+ * enforces unified token padding, single focus border, zero default halos,
+ * optional leading icon, clear affordance, and trailing adornment.
+ */
+export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
+  (
+    {
+      size = 'sm',
+      variant = 'outlined',
+      leadingIcon,
+      trailingAdornment,
+      clearable = false,
+      onClear,
+      error = false,
+      wrapperClassName = '',
+      className = '',
+      value,
+      disabled,
+      readOnly,
+      ...rest
+    },
+    ref
+  ) => {
+    const strVal = value === undefined || value === null ? '' : String(value);
+    const hasClear = clearable && strVal.length > 0 && !disabled && !readOnly;
+    const isComposite = Boolean(leadingIcon || trailingAdornment || clearable);
+    const sizeCls = SIZE_CLASS[size];
+    const variantCls = VARIANT_CLASS[variant];
+
+    if (!isComposite) {
+      return (
+        <input
+          ref={ref}
+          value={value}
+          disabled={disabled}
+          readOnly={readOnly}
+          aria-invalid={error || rest['aria-invalid']}
+          className={`uie-input-base ${sizeCls} ${variantCls} ${
+            error ? 'uie-input-error' : ''
+          } ${className}`}
+          {...rest}
+        />
+      );
+    }
+
+    return (
+      <div
+        className={`uie-input-base ${sizeCls} ${variantCls} uie-input-group relative items-center !p-0 ${
+          error ? 'uie-input-error' : ''
+        } ${disabled || readOnly ? 'cursor-not-allowed' : ''} ${wrapperClassName}`}
+      >
+        {leadingIcon && <span className="uie-input-affix shrink-0">{leadingIcon}</span>}
+        <input
+          ref={ref}
+          value={value}
+          disabled={disabled}
+          readOnly={readOnly}
+          aria-invalid={error || rest['aria-invalid']}
+          className={`uie-input-el ${hasClear ? '!pe-8' : ''} ${className}`}
+          {...rest}
+        />
+        {hasClear && (
+          <EngineButton
+            tabIndex={-1}
+            aria-label="Clear input"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onClear?.()}
+            className={`uie-input-clear !opacity-100 !pointer-events-auto ${
+              trailingAdornment ? '!end-8' : ''
+            }`}
+          >
+            <X className="w-3 h-3" />
+          </EngineButton>
+        )}
+        {trailingAdornment && (
+          <span className="uie-input-hint shrink-0">{trailingAdornment}</span>
+        )}
+      </div>
+    );
+  }
+);
+EngineInput.displayName = 'EngineInput';
+
+export interface EngineNumberInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'onChange' | 'value'> {
+  value: number | string | '';
+  onValueChange: (nextVal: string) => void;
+  size?: EngineInputSize;
+  variant?: EngineInputVariant;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  align?: 'left' | 'center' | 'right';
+  error?: boolean;
+  wrapperClassName?: string;
+}
+
+/**
+ * Optimized UI-Engine Numeric Input primitive:
+ * suppresses native spinners, supports ArrowUp/Down stepping (Shift = 10x),
+ * optional clamping, unit suffix, and unified token border/padding.
+ */
+export const EngineNumberInput = forwardRef<HTMLInputElement, EngineNumberInputProps>(
+  (
+    {
+      value,
+      onValueChange,
+      size = 'sm',
+      variant = 'outlined',
+      min,
+      max,
+      step = 1,
+      unit,
+      align = 'right',
+      error = false,
+      wrapperClassName = '',
+      className = '',
+      disabled,
+      readOnly,
+      onKeyDown,
+      onBlur,
+      ...rest
+    },
+    ref
+  ) => {
+    const strVal = value === undefined || value === null ? '' : String(value);
+    const sizeCls = SIZE_CLASS[size];
+    const variantCls = VARIANT_CLASS[variant];
+    const alignCls =
+      align === 'center' ? 'text-center' : align === 'left' ? 'text-left' : 'uie-input-numeric';
+
+    const clampNum = (n: number) => {
+      let next = n;
+      if (min !== undefined && next < min) next = min;
+      if (max !== undefined && next > max) next = max;
+      return next;
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (!disabled && !readOnly && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        const base = Number(strVal);
+        const cur = Number.isFinite(base) ? base : min ?? 0;
+        const delta = step * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
+        const next = clampNum(Number((cur + delta).toFixed(6)));
+        onValueChange(String(next));
+      }
+      onKeyDown?.(e);
+    };
+
+    const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+      if (strVal !== '' && !disabled && !readOnly) {
+        const num = Number(strVal);
+        if (Number.isFinite(num)) {
+          const clamped = clampNum(num);
+          if (clamped !== num) onValueChange(String(clamped));
+        }
+      }
+      onBlur?.(e);
+    };
+
+    return (
+      <div
+        className={`uie-input-base ${sizeCls} ${variantCls} uie-input-group items-center !p-0 ${
+          error ? 'uie-input-error' : ''
+        } ${wrapperClassName}`}
+      >
+        <input
+          ref={ref}
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step={step}
+          value={strVal}
+          disabled={disabled}
+          readOnly={readOnly}
+          aria-invalid={error || rest['aria-invalid']}
+          onChange={(e) => onValueChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onBlur={handleBlur}
+          className={`uie-input-el uie-no-spinner font-mono tabular-nums ${alignCls} ${className}`}
+          {...rest}
+        />
+        {unit && <span className="uie-input-hint shrink-0">{unit}</span>}
+      </div>
+    );
+  }
+);
+EngineNumberInput.displayName = 'EngineNumberInput';
+
+export interface EngineTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+  size?: EngineInputSize;
+  variant?: EngineInputVariant;
+  error?: boolean;
+  showCount?: boolean;
+}
+
+/**
+ * Optimized UI-Engine Textarea primitive with single focus border and optional character counter.
+ */
+export const EngineTextarea = forwardRef<HTMLTextAreaElement, EngineTextareaProps>(
+  ({ size = 'sm', variant = 'outlined', error = false, showCount = false, className = '', value, ...rest }, ref) => {
+    const strVal = typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
+    return (
+      <div className="w-full space-y-1">
+        <textarea
+          ref={ref}
+          value={value}
+          aria-invalid={error || rest['aria-invalid']}
+          className={`uie-input-base ${SIZE_CLASS[size]} ${VARIANT_CLASS[variant]} min-h-[76px] py-2 leading-relaxed ${
+            error ? 'uie-input-error' : ''
+          } ${className}`}
+          {...rest}
+        />
+        {showCount && strVal.length > 0 && (
+          <div className="flex justify-end text-[10px] font-mono tabular-nums text-[var(--uie-text-muted)]">
+            {strVal.length} chars
+          </div>
+        )}
+      </div>
+    );
+  }
+);
+EngineTextarea.displayName = 'EngineTextarea';
+
+export interface EngineCheckboxProps {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: (nextChecked: boolean) => void;
+  ariaLabel?: string;
+  label?: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+  id?: string;
+}
+
+/**
+ * Custom accessible UI-Engine Checkbox using a visually-hidden native checkbox
+ * paired with token-styled tactile geometry.
+ */
+export const EngineCheckbox: React.FC<EngineCheckboxProps> = ({
+  checked,
+  indeterminate = false,
+  onChange,
+  ariaLabel,
+  label,
+  disabled = false,
+  className = '',
+  id,
+}) => {
+  const autoId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+
+  return (
+    <label
+      htmlFor={id ?? autoId}
+      className={`inline-flex items-center gap-2 select-none ${
+        disabled ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'
+      } ${className}`}
+    >
+      <span className="relative inline-flex items-center justify-center shrink-0">
+        <input
+          ref={inputRef}
+          id={id ?? autoId}
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          onChange={(e) => onChange(e.target.checked)}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden="true"
+          className={`w-4 h-4 rounded-[4px] border inline-flex items-center justify-center transition-colors peer-focus-visible:outline peer-focus-visible:outline-[var(--uie-focus-width,2px)] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--uie-focus-border-color,var(--uie-accent-primary))] ${
+            checked || indeterminate
+              ? 'bg-[var(--uie-accent-primary)] border-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
+              : 'bg-[var(--uie-bg-surface)] border-[var(--uie-border-strong)] hover:border-[var(--uie-accent-primary)]'
+          }`}
+        >
+          {indeterminate ? (
+            <Minus className="w-2.5 h-2.5 stroke-[3]" />
+          ) : checked ? (
+            <Check className="w-2.5 h-2.5 stroke-[3]" />
+          ) : null}
+        </span>
+      </span>
+      {label && <span className="text-xs text-[var(--uie-text-primary)]">{label}</span>}
+    </label>
+  );
+};
+
+export interface EngineRadioProps {
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  label?: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+}
+
+/**
+ * Custom accessible UI-Engine Radio button with token-styled focus and indicator states.
+ */
+export const EngineRadio: React.FC<EngineRadioProps> = ({
+  name,
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  className = '',
+}) => (
+  <label
+    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--uie-radius-sm)] border text-sm transition-colors ${
+      checked
+        ? 'border-[var(--uie-accent-primary)] bg-[var(--uie-accent-soft)]/55 text-[var(--uie-text-primary)] font-medium'
+        : 'border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] text-[var(--uie-text-primary)] hover:border-[var(--uie-border-strong)]'
+    } ${disabled ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'} ${className}`}
+  >
+    <input
+      type="radio"
+      name={name}
+      checked={checked}
+      disabled={disabled}
+      onChange={onChange}
+      className="peer sr-only"
+    />
+    <span
+      aria-hidden="true"
+      className={`w-4 h-4 rounded-full border inline-flex items-center justify-center shrink-0 transition-colors peer-focus-visible:outline peer-focus-visible:outline-[var(--uie-focus-width,2px)] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--uie-focus-border-color,var(--uie-accent-primary))] ${
+        checked
+          ? 'border-[var(--uie-accent-primary)] bg-[var(--uie-accent-primary)]'
+          : 'border-[var(--uie-border-strong)] bg-transparent'
+      }`}
+    >
+      {checked && <span className="w-1.5 h-1.5 rounded-full bg-[var(--uie-on-accent)]" />}
+    </span>
+    {label && <span>{label}</span>}
+  </label>
+);
+
+export const TextInput = EngineInput;
+export const NumberInput = EngineNumberInput;
+export const Textarea = EngineTextarea;
+export const Checkbox = EngineCheckbox;
+export const Radio = EngineRadio;

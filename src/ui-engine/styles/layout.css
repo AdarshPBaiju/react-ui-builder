@@ -1,0 +1,129 @@
+@layer ui-engine {
+  .uie-container-scope {
+    container-type: inline-size;
+    container-name: uie-frame;
+  }
+
+  /* Static CSS-var driven 12-column responsive grid (zero Tailwind dynamic purging) */
+  .uie-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--uie-grid-cols, 12), minmax(0, 1fr));
+    gap: var(--uie-grid-gap, var(--uie-gap-grid));
+    grid-auto-flow: var(--uie-grid-flow, row);
+    align-items: var(--uie-grid-align, start);
+  }
+
+  .uie-grid-item {
+    grid-column: span var(--uie-col-span, 12) / span var(--uie-col-span, 12);
+    grid-row: span var(--uie-row-span, 1) / span var(--uie-row-span, 1);
+    order: var(--uie-item-order, 0);
+    min-width: 0;
+  }
+
+  .uie-grid-item[data-has-col-start="true"] {
+    grid-column-start: var(--uie-col-start);
+  }
+
+  /* Subgrid row locking when supported so adjacent fields align across label/control/error slots */
+  @supports (grid-template-rows: subgrid) {
+    .uie-subgrid-field {
+      display: grid;
+      grid-template-rows: auto auto auto;
+      gap: 0.4rem;
+    }
+  }
+
+  /* Auto-responsive container collapse on live frames (skipped when Studio forces a device breakpoint) */
+  @container uie-frame (max-width: 640px) {
+    [data-uie-root]:not([data-uie-forced-bp="true"]) .uie-grid {
+      grid-template-columns: repeat(var(--uie-grid-cols-sm, 1), minmax(0, 1fr));
+    }
+    [data-uie-root]:not([data-uie-forced-bp="true"]) .uie-grid-item {
+      grid-column: span var(--uie-col-span-sm, 1) / span var(--uie-col-span-sm, 1);
+    }
+    [data-uie-root]:not([data-uie-forced-bp="true"]) .uie-hide-sm {
+      display: none !important;
+    }
+  }
+
+  @container uie-frame (min-width: 641px) and (max-width: 960px) {
+    [data-uie-root]:not([data-uie-forced-bp="true"]) .uie-grid {
+      grid-template-columns: repeat(var(--uie-grid-cols-md, var(--uie-grid-cols, 12)), minmax(0, 1fr));
+    }
+    [data-uie-root]:not([data-uie-forced-bp="true"]) .uie-grid-item {
+      grid-column: span var(--uie-col-span-md, var(--uie-col-span, 12)) / span var(--uie-col-span-md, var(--uie-col-span, 12));
+    }
+  }
+
+  /* Explicit forced-breakpoint modes (Studio Mobile / Tablet / Desktop simulation) */
+  [data-uie-forced-bp="true"][data-uie-breakpoint="mobile"] .uie-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  [data-uie-forced-bp="true"][data-uie-breakpoint="mobile"] .uie-grid-item {
+    grid-column: span 1 / span 1;
+  }
+  [data-uie-forced-bp="true"][data-uie-breakpoint="mobile"] .uie-field-inline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  /* Tablet forces clean 2-column / 6-col density distinct from Desktop 12-col */
+  [data-uie-forced-bp="true"][data-uie-breakpoint="tablet"] .uie-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  [data-uie-forced-bp="true"][data-uie-breakpoint="tablet"] .uie-grid-item {
+    grid-column: span 1 / span 1;
+  }
+  [data-uie-forced-bp="true"][data-uie-breakpoint="tablet"] .uie-grid-item[style*="--uie-col-span: 12"] {
+    grid-column: span 2 / span 2;
+  }
+
+  /* Desktop / Wide always preserves full 12-column schema grid regardless of Studio preview pane width */
+  [data-uie-forced-bp="true"][data-uie-breakpoint="desktop"] .uie-grid,
+  [data-uie-forced-bp="true"][data-uie-breakpoint="wide"] .uie-grid {
+    grid-template-columns: repeat(var(--uie-grid-cols, 12), minmax(0, 1fr));
+  }
+
+  /* Flex container driven by CSS vars */
+  .uie-flex {
+    display: flex;
+    flex-direction: var(--uie-flex-dir, row);
+    flex-wrap: var(--uie-flex-wrap, wrap);
+    justify-content: var(--uie-flex-justify, flex-start);
+    align-items: var(--uie-flex-align, stretch);
+    gap: var(--uie-flex-gap, var(--uie-gap-grid));
+  }
+
+  .uie-flex-item {
+    flex-grow: var(--uie-flex-grow, 0);
+    flex-shrink: var(--uie-flex-shrink, 1);
+    flex-basis: var(--uie-flex-basis, auto);
+    min-width: 0;
+  }
+
+  /* Logical inline label alignment */
+  .uie-field-inline {
+    display: grid;
+    grid-template-columns: minmax(110px, var(--uie-label-col-width, 160px)) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+  }
+
+  @container uie-frame (max-width: 520px) {
+    [data-uie-root]:not([data-uie-forced-bp="true"]) .uie-field-inline {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.35rem;
+    }
+  }
+
+  /* Width-locked zero-CLS loading button stack */
+  .uie-btn-stack {
+    display: inline-grid;
+    place-items: center;
+  }
+  .uie-btn-stack > * {
+    grid-area: 1 / 1;
+  }
+}

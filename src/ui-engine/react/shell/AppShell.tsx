@@ -1,0 +1,1148 @@
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bell,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Server,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { useUIControl } from '../providers/UIControlProvider';
+import { useKeybinding } from '../keymap/KeymapProvider';
+import { ThemeModeToggle } from '../theme/ThemeModeToggle';
+import { LanguageSwitcher } from '../theme/LanguageSwitcher';
+import { useI18n } from '../hooks/useI18n';
+import { Avatar, Badge, type BadgeTone } from '../primitives/BadgeAvatar';
+import { Button, EngineButton, IconButton } from '../primitives/Button';
+import { EngineInput } from '../primitives/EngineInput';
+import { Tooltip } from '../primitives/PopoverTooltip';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  badge?: string;
+  icon?: React.ReactNode;
+  dotColor?: string;
+  defaultExpanded?: boolean;
+  children?: NavItem[];
+}
+
+export interface WorkspaceSwitcherConfig {
+  label: string;
+  sublabel?: string;
+}
+
+export interface SidebarQuotaWidget {
+  label: string;
+  percent: number;
+  usedText: string;
+  capText: string;
+}
+
+export interface ContextSegmentOption {
+  id: string;
+  label: string;
+  description?: string;
+  icon?: React.ReactNode;
+}
+
+export interface ContextSegment {
+  id: string;
+  label: string;
+  valueLabel: string;
+  selectedId: string;
+  options: ContextSegmentOption[];
+  onSelect: (optionId: string) => void;
+  icon?: React.ReactNode;
+}
+
+export interface SidebarAppearance {
+  /** Custom sidebar gradient background (e.g. Healthcare #045B4D, Accounting #00768C) */
+  backgroundGradient?: string;
+  textColor?: string;
+  glowColor?: string;
+}
+
+export interface AppShellProps {
+  brandTitle: string;
+  brandSubtitle?: string;
+  brandLogo?: React.ReactNode;
+  navItems: NavItem[];
+  activeNavId: string;
+  onSelectNav: (id: string) => void;
+  onOpenControlDrawer?: () => void;
+  onOpenSearch?: () => void;
+  searchPlaceholder?: string;
+  statusPill?: { label: string; tone?: BadgeTone };
+  notificationCount?: number;
+  onOpenNotifications?: () => void;
+  userProfile?: { name: string; role?: string; avatarSrc?: string };
+  userMenuContent?: React.ReactNode;
+  workspaceSwitcher?: WorkspaceSwitcherConfig;
+  contextSegments?: ContextSegment[];
+  sidebarSearchable?: boolean;
+  resizableSidebar?: boolean;
+  sidebarAppearance?: SidebarAppearance;
+  quotaWidget?: SidebarQuotaWidget;
+  telemetryStatus?: { label: string; version?: string; active?: boolean };
+  sidebarFooterExtras?: React.ReactNode;
+  headerExtras?: React.ReactNode;
+  maxWidthOverride?: 'full' | '7xl' | '5xl' | '3xl';
+  /** Enables synchronized horizontal multi-level top navigation derived from sidebar tree */
+  hierarchicalTopNav?: boolean;
+  children: React.ReactNode;
+}
+
+export function findNavChain(items: NavItem[], targetId: string, chain: NavItem[] = []): NavItem[] | null {
+  for (const item of items) {
+    const next = [...chain, item];
+    if (item.id === targetId) return next;
+    if (item.children?.length) {
+      const found = findNavChain(item.children, targetId, next);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+export function findFirstLeafNavItem(item: NavItem): NavItem {
+  let cur = item;
+  while (cur.children && cur.children.length > 0) {
+    cur = cur.children[0];
+  }
+  return cur;
+}
+
+export interface DerivedTopNavLevels {
+  mainParent?: NavItem;
+  primaryItems: NavItem[];
+  activePrimaryId?: string;
+  secondaryItems: NavItem[];
+  activeSecondaryId?: string;
+  contextualTabs: NavItem[];
+  activeTabId?: string;
+}
+
+export function deriveTopNavLevels(navItems: NavItem[], activeNavId: string): DerivedTopNavLevels {
+  const chain = findNavChain(navItems, activeNavId) ?? (navItems[0] ? [navItems[0]] : []);
+  const root = chain[0];
+  if (!root) {
+    return { primaryItems: [], secondaryItems: [], contextualTabs: [] };
+  }
+
+  // If the selected branch sits inside a top-level Main Parent that has children:
+  // Top Row 1 starts with [Main Parent] followed by its direct children!
+  if (root.children && root.children.length > 0) {
+    const activePrimary = chain[1] ?? root.children[0];
+    const secondaryItems = activePrimary?.children ?? [];
+    const activeSecondary = chain[2] ?? secondaryItems[0];
+    const contextualTabs = activeSecondary?.children ?? [];
+    const activeTab = chain[3] ?? contextualTabs[0];
+
+    return {
+      mainParent: root,
+      primaryItems: root.children,
+      activePrimaryId: activePrimary?.id,
+      secondaryItems,
+      activeSecondaryId: activeSecondary?.id,
+      contextualTabs,
+      activeTabId: activeTab?.id,
+    };
+  }
+
+  // Top-level leaf item (e.g. Dashboard / Home): show root siblings so clicking any group enters it smoothly
+  return {
+    mainParent: undefined,
+    primaryItems: navItems,
+    activePrimaryId: root.id,
+    secondaryItems: [],
+    contextualTabs: [],
+  };
+}
+
+function collectParentIds(items: NavItem[], out: string[] = []): string[] {
+  for (const item of items) {
+    if (item.children && item.children.length > 0) {
+      out.push(item.id);
+      collectParentIds(item.children, out);
+    }
+  }
+  return out;
+}
+
+function hasActiveDescendant(item: NavItem, activeId: string): boolean {
+  if (!item.children) return false;
+  return item.children.some((c) => c.id === activeId || hasActiveDescendant(c, activeId));
+}
+
+function filterNavTree(items: NavItem[], query: string): Array<NavItem & { _forceOpen?: boolean }> {
+  if (!query) return items;
+  const q = query.toLowerCase();
+  const out: Array<NavItem & { _forceOpen?: boolean }> = [];
+  for (const item of items) {
+    const selfMatch = item.label.toLowerCase().includes(q);
+    const filteredKids = item.children ? filterNavTree(item.children, query) : [];
+    if (selfMatch) {
+      out.push({ ...item, _forceOpen: Boolean(item.children?.length) });
+    } else if (filteredKids.length > 0) {
+      out.push({ ...item, children: filteredKids, _forceOpen: true });
+    }
+  }
+  return out;
+}
+
+export const AppShell: React.FC<AppShellProps> = ({
+  brandTitle,
+  brandSubtitle,
+  brandLogo,
+  navItems,
+  activeNavId,
+  onSelectNav,
+  onOpenControlDrawer,
+  onOpenSearch,
+  searchPlaceholder = 'Search metrics, schemas, records, audit events...',
+  statusPill,
+  notificationCount,
+  onOpenNotifications,
+  userProfile,
+  userMenuContent,
+  workspaceSwitcher,
+  contextSegments,
+  sidebarSearchable = false,
+  resizableSidebar = false,
+  sidebarAppearance,
+  quotaWidget,
+  telemetryStatus,
+  sidebarFooterExtras,
+  headerExtras,
+  maxWidthOverride,
+  hierarchicalTopNav = false,
+  children,
+}) => {
+  const { resolved } = useUIControl();
+  const { t } = useI18n();
+  const layout = resolved.shell.layout;
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(260);
+  const [sidebarQuery, setSidebarQuery] = useState('');
+  const [allExpanded, setAllExpanded] = useState(false);
+  const [openSegmentId, setOpenSegmentId] = useState<string | null>(null);
+  const [segSearch, setSegSearch] = useState('');
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [flyoutItemId, setFlyoutItemId] = useState<string | null>(null);
+  const flyoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sidebarSearchRef = useRef<HTMLInputElement>(null);
+
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    const walk = (list: NavItem[]) => {
+      for (const item of list) {
+        if (item.defaultExpanded || hasActiveDescendant(item, activeNavId)) {
+          init[item.id] = true;
+        }
+        if (item.children) walk(item.children);
+      }
+    };
+    walk(navItems);
+    return init;
+  });
+
+  // Expand newly mounted defaultExpanded groups when navItems switches between modules
+  useEffect(() => {
+    setExpandedGroups((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      const walk = (list: NavItem[]) => {
+        for (const item of list) {
+          if (item.defaultExpanded && next[item.id] === undefined) {
+            next[item.id] = true;
+            changed = true;
+          }
+          if (item.children) walk(item.children);
+        }
+      };
+      walk(navItems);
+      return changed ? next : prev;
+    });
+  }, [navItems]);
+
+  // Synchronize sidebar expanded groups when top navigation selects a descendant page
+  useEffect(() => {
+    const chain = findNavChain(navItems, activeNavId);
+    if (!chain || chain.length <= 1) return;
+    setExpandedGroups((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (let i = 0; i < chain.length - 1; i++) {
+        if (!next[chain[i].id]) {
+          next[chain[i].id] = true;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [navItems, activeNavId]);
+
+  const topNavLevels = useMemo(
+    () => (hierarchicalTopNav ? deriveTopNavLevels(navItems, activeNavId) : null),
+    [hierarchicalTopNav, navItems, activeNavId]
+  );
+
+  useKeybinding(
+    'app-shell:toggle-sidebar',
+    '$mod+b',
+    () => setSidebarCollapsed((c) => !c),
+    { scope: 'global', allowInInputs: false, description: 'Toggle Sidebar' }
+  );
+
+  useKeybinding(
+    'app-shell:sidebar-search',
+    '$mod+/',
+    () => {
+      setSidebarCollapsed(false);
+      setTimeout(() => sidebarSearchRef.current?.focus(), 30);
+    },
+    { scope: 'global', allowInInputs: true, description: 'Focus Sidebar Menu Search' }
+  );
+
+  const effectiveMaxWidth = maxWidthOverride ?? resolved.shell.maxWidth;
+  const maxWidthClass =
+    effectiveMaxWidth === 'full'
+      ? 'max-w-none'
+      : effectiveMaxWidth === '3xl'
+        ? 'max-w-3xl'
+        : effectiveMaxWidth === '5xl'
+          ? 'max-w-5xl'
+          : 'max-w-7xl';
+
+  if (layout === 'canvas-only') {
+    return (
+      <div className="min-h-screen p-4">
+        <div className={`mx-auto ${maxWidthClass}`}>{children}</div>
+      </div>
+    );
+  }
+
+  const showSidebar =
+    layout === 'sidebar-left' ||
+    layout === 'sidebar-collapsible' ||
+    layout === 'dual-contextual-nav';
+  const showTopNavPills =
+    (layout === 'topbar' || layout === 'dual-contextual-nav') && !contextSegments?.length;
+
+  const toggleGroup = (id: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleAllBranches = () => {
+    const next = !allExpanded;
+    setAllExpanded(next);
+    const parentIds = collectParentIds(navItems);
+    setExpandedGroups(
+      parentIds.reduce<Record<string, boolean>>((acc, id) => {
+        acc[id] = next;
+        return acc;
+      }, {})
+    );
+  };
+
+  const startResize = (e: React.MouseEvent) => {
+    if (!resizableSidebar || sidebarCollapsed) return;
+    e.preventDefault();
+    const onMove = (ev: MouseEvent) => {
+      setSidebarWidth(Math.max(228, Math.min(320, ev.clientX)));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const deferredSidebarQuery = useDeferredValue(sidebarQuery);
+  const visibleTree = useMemo(
+    () => filterNavTree(navItems, deferredSidebarQuery.trim()),
+    [navItems, deferredSidebarQuery]
+  );
+
+  const customTheme = Boolean(sidebarAppearance?.backgroundGradient);
+
+  const renderTreeNode = (
+    item: NavItem & { _forceOpen?: boolean },
+    depth = 1
+  ): React.ReactNode => {
+    const hasKids = Boolean(item.children && item.children.length > 0);
+    const isExpanded = Boolean(item._forceOpen || expandedGroups[item.id]);
+    const active = item.id === activeNavId;
+    const ancestorActive = hasActiveDescendant(item, activeNavId);
+
+    const baseIdle = customTheme
+      ? 'text-white/80 hover:bg-white/12 hover:text-white'
+      : 'text-[var(--uie-text-secondary)] hover:bg-[var(--uie-bg-hover)] hover:text-[var(--uie-text-primary)]';
+    const activeCls = customTheme
+      ? 'bg-white/20 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.14)] backdrop-blur-xs'
+      : 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold shadow-[inset_0_0_0_1px_var(--uie-accent-primary)]/20';
+    const ancestorCls = customTheme
+      ? 'bg-white/10 text-white font-semibold'
+      : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)] font-semibold';
+
+    return (
+      <div key={item.id} className="space-y-0.5">
+        <Tooltip
+          side="right"
+          delayMs={140}
+          onlyWhenTruncated
+          content={item.label}
+          badge={item.badge}
+          description={hasKids ? `${item.children!.length} modules` : undefined}
+          className="w-full"
+        >
+          <EngineButton
+            aria-expanded={hasKids ? isExpanded : undefined}
+            aria-current={active ? 'page' : undefined}
+            onClick={() => {
+              if (hasKids && hierarchicalTopNav) {
+                if (!isExpanded || (!active && !ancestorActive)) {
+                  setExpandedGroups((prev) => ({ ...prev, [item.id]: true }));
+                  onSelectNav(findFirstLeafNavItem(item).id);
+                } else {
+                  toggleGroup(item.id);
+                }
+              } else {
+                onSelectNav(item.id);
+                if (hasKids) toggleGroup(item.id);
+              }
+            }}
+            className={`group/nav relative w-full flex items-center justify-between gap-2 px-2.5 ${
+              depth === 1 ? 'py-2 text-xs' : depth === 2 ? 'py-1.5 text-[11.5px]' : 'py-1 text-[11px]'
+            } rounded-[var(--uie-radius-md)] text-left transition-all duration-150 ${
+              active ? activeCls : ancestorActive ? ancestorCls : baseIdle
+            }`}
+          >
+            {active && (
+              <span
+                aria-hidden="true"
+                className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${
+                  customTheme ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.65)]' : 'bg-[var(--uie-accent-primary)]'
+                }`}
+              />
+            )}
+            <span className="inline-flex items-center gap-2.5 min-w-0 flex-1">
+              {item.icon ? (
+                <span
+                  className={`shrink-0 transition-transform duration-150 ${
+                    active ? 'opacity-100 scale-105' : 'opacity-80 group-hover/nav:opacity-100'
+                  }`}
+                >
+                  {item.icon}
+                </span>
+              ) : item.dotColor ? (
+                <span
+                  className="w-1.5 h-1.5 rounded-full shrink-0 ring-2 ring-white/20"
+                  style={{ backgroundColor: item.dotColor }}
+                />
+              ) : depth === 1 ? (
+                <Menu className="w-3.5 h-3.5 shrink-0 opacity-75" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all ${
+                    active
+                      ? customTheme
+                        ? 'bg-white scale-125'
+                        : 'bg-[var(--uie-accent-primary)] scale-125'
+                      : ancestorActive
+                        ? customTheme
+                          ? 'bg-white/75'
+                          : 'bg-[var(--uie-accent-primary)]/70'
+                        : customTheme
+                          ? 'bg-white/35 group-hover/nav:bg-white/75'
+                          : 'bg-[var(--uie-text-muted)]/45 group-hover/nav:bg-[var(--uie-text-secondary)]'
+                  }`}
+                />
+              )}
+              <span data-truncate-target="true" className="truncate tracking-[0.005em]">
+                {item.label}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 shrink-0">
+              {item.badge && (
+                <span
+                  className={`text-[9.5px] font-mono font-semibold px-1.5 py-0.5 rounded-full leading-none ${
+                    customTheme
+                      ? active
+                        ? 'bg-white text-[var(--uie-accent-primary)]'
+                        : 'bg-white/18 text-white'
+                      : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-secondary)] border border-[var(--uie-border-subtle)]'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+              {hasKids &&
+                (isExpanded ? (
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70 transition-transform" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 opacity-70 transition-transform" />
+                ))}
+            </span>
+          </EngineButton>
+        </Tooltip>
+
+        {hasKids && isExpanded && (
+          <div
+            className={`ml-3.5 pl-2.5 border-l space-y-0.5 py-0.5 ${
+              customTheme ? 'border-white/20' : 'border-[var(--uie-border-subtle)]'
+            }`}
+          >
+            {item.children!.map((child) => renderTreeNode(child, depth + 1))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const flyoutItem = flyoutItemId ? navItems.find((n) => n.id === flyoutItemId) : undefined;
+
+  const lockViewportShell = resolved.shell.stickyHeader;
+
+  return (
+    <div
+      className={`${
+        lockViewportShell
+          ? 'min-h-screen sm:h-dvh sm:overflow-hidden print:h-auto print:overflow-visible'
+          : 'min-h-screen'
+      } flex flex-col bg-[var(--uie-bg-canvas)] text-[var(--uie-text-primary)]`}
+    >
+      <header
+        className={`uie-no-print border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] px-2.5 sm:px-4 h-14 shrink-0 flex items-center justify-between gap-2 overflow-x-clip ${
+          lockViewportShell ? 'sticky top-0 sm:relative z-30' : 'relative z-20'
+        }`}
+      >
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+          {showSidebar && (
+            <IconButton
+              ariaLabel="Toggle sidebar"
+              variant="ghost"
+              intent="neutral"
+              icon={
+                sidebarCollapsed ? (
+                  <PanelLeftOpen className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )
+              }
+              onClick={() => setSidebarCollapsed((c) => !c)}
+            />
+          )}
+
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
+            {brandLogo}
+            <div className="leading-tight min-w-0">
+              <div className="font-bold text-sm tracking-tight truncate">{brandTitle}</div>
+              {brandSubtitle && (
+                <div className="hidden xl:block text-[9px] font-mono uppercase tracking-wider text-[var(--uie-text-muted)] truncate">
+                  {brandSubtitle}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 3-Segment Workspace Context Strip (Module / Business Unit / Branch) */}
+          {contextSegments && contextSegments.length > 0 && (
+            <div className="hidden md:flex items-center shrink-0 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] p-0.5 gap-0.5">
+              {contextSegments.map((seg, si) => {
+                const open = openSegmentId === seg.id;
+                const filteredOpts = seg.options.filter(
+                  (o) =>
+                    !segSearch.trim() ||
+                    `${o.label} ${o.description ?? ''}`.toLowerCase().includes(segSearch.trim().toLowerCase())
+                );
+                return (
+                  <React.Fragment key={seg.id}>
+                    {si > 0 && <div className="h-5 w-px bg-[var(--uie-border-subtle)] shrink-0" />}
+                    <div className="relative shrink-0">
+                      <EngineButton
+                        aria-label={`${seg.label} ${seg.valueLabel}`}
+                        title={`${seg.label}: ${seg.valueLabel}`}
+                        onClick={() => {
+                          setSegSearch('');
+                          setOpenSegmentId((cur) => (cur === seg.id ? null : seg.id));
+                        }}
+                        className="flex items-center gap-1 xl:gap-1.5 px-1.5 xl:px-2 py-1 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-surface)] text-left transition-colors overflow-hidden"
+                      >
+                        {seg.icon && (
+                          <span className="hidden xl:inline-flex w-6 h-6 rounded bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] items-center justify-center shrink-0">
+                            {seg.icon}
+                          </span>
+                        )}
+                        <div className="leading-tight w-[68px] lg:w-[88px] xl:w-[116px] overflow-hidden">
+                          <div className="text-[8.5px] font-bold uppercase tracking-wider text-[var(--uie-text-muted)] truncate">
+                            {seg.label}
+                          </div>
+                          <div className="text-[11px] font-bold truncate text-[var(--uie-text-primary)]">
+                            {seg.valueLabel}
+                          </div>
+                        </div>
+                        <ChevronDown className="w-3 h-3 text-[var(--uie-text-muted)] shrink-0" />
+                      </EngineButton>
+
+                      {open && (
+                        <div className="absolute left-0 top-11 z-50 w-64 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-elevated)] shadow-[var(--uie-shadow-lg)] p-2 space-y-1.5">
+                          <EngineInput
+                            size="sm"
+                            type="search"
+                            value={segSearch}
+                            clearable
+                            onClear={() => setSegSearch('')}
+                            leadingIcon={<Search className="w-3.5 h-3.5" />}
+                            onChange={(e) => setSegSearch(e.target.value)}
+                            placeholder={`Search ${seg.label.toLowerCase()}…`}
+                            className="text-xs"
+                          />
+                          <div className="max-h-48 overflow-y-auto space-y-1">
+                            {filteredOpts.map((opt) => (
+                              <EngineButton
+                                key={opt.id}
+                                onClick={() => {
+                                  seg.onSelect(opt.id);
+                                  setOpenSegmentId(null);
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded text-left text-xs ${
+                                  opt.id === seg.selectedId
+                                    ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold'
+                                    : 'hover:bg-[var(--uie-bg-hover)]'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="truncate">{opt.label}</div>
+                                  {opt.description && (
+                                    <div className="text-[10px] text-[var(--uie-text-muted)] truncate">
+                                      {opt.description}
+                                    </div>
+                                  )}
+                                </div>
+                                {opt.id === seg.selectedId && <Check className="w-3.5 h-3.5 shrink-0" />}
+                              </EngineButton>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          )}
+
+          {onOpenSearch && (
+            <EngineButton
+              aria-label={searchPlaceholder}
+              title={searchPlaceholder}
+              onClick={onOpenSearch}
+              className="flex items-center justify-center lg:justify-between gap-1.5 w-8 lg:w-40 xl:w-56 shrink-0 h-8 px-0 lg:px-2.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] hover:border-[var(--uie-border-strong)] text-xs text-[var(--uie-text-muted)] transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden lg:inline truncate">{searchPlaceholder}</span>
+              </span>
+              <kbd className="hidden xl:inline-flex px-1.5 py-0.5 text-[10px] font-mono rounded border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] shrink-0">
+                Ctrl+K
+              </kbd>
+            </EngineButton>
+          )}
+
+          {showTopNavPills && (
+            <nav aria-label="Top navigation" className="hidden lg:flex items-center gap-1 ml-1 overflow-x-auto">
+              {navItems.map((item) => {
+                const active = item.id === activeNavId || hasActiveDescendant(item, activeNavId);
+                return (
+                  <EngineButton
+                    key={item.id}
+                    onClick={() => onSelectNav(item.id)}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-[var(--uie-radius-sm)] transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)]'
+                        : 'text-[var(--uie-text-secondary)] hover:bg-[var(--uie-bg-hover)]'
+                    }`}
+                  >
+                    {item.label}
+                  </EngineButton>
+                );
+              })}
+            </nav>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {statusPill && (
+            <div className="hidden xl:flex">
+              <Badge tone={statusPill.tone ?? 'success'} variant="dot">
+                {statusPill.label}
+              </Badge>
+            </div>
+          )}
+          {headerExtras}
+          <LanguageSwitcher compact />
+          <ThemeModeToggle variant="icon" />
+          {typeof notificationCount === 'number' && (
+            <Tooltip content={t('shell.notifications')} side="bottom">
+              <EngineButton
+                aria-label={t('shell.notifications')}
+                onClick={onOpenNotifications}
+                className="relative p-1.5 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-secondary)]"
+              >
+                <Bell className="w-4 h-4" />
+                {notificationCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--uie-danger)] text-white font-mono text-[9px] font-bold flex items-center justify-center">
+                    {notificationCount}
+                  </span>
+                )}
+              </EngineButton>
+            </Tooltip>
+          )}
+          {onOpenControlDrawer && (
+            <Button
+              size="sm"
+              variant="outline"
+              intent="neutral"
+              leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+              onClick={onOpenControlDrawer}
+            >
+              {t('shell.uiControl')}
+            </Button>
+          )}
+          {userProfile && (
+            <div className="relative pl-1.5 lg:pl-2 border-l border-[var(--uie-border-subtle)]">
+              <EngineButton
+                onClick={() => setProfileMenuOpen((o) => !o)}
+                title={`${userProfile.name}${userProfile.role ? ` — ${userProfile.role}` : ''}`}
+                className="flex items-center gap-1.5 lg:gap-2 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)] px-1 lg:px-1.5 py-1 text-left"
+              >
+                <Avatar name={userProfile.name} src={userProfile.avatarSrc} sizePx={28} />
+                <div className="hidden lg:flex flex-col leading-tight max-w-[104px] xl:max-w-[144px]">
+                  <span className="text-xs font-semibold text-[var(--uie-text-primary)] truncate">{userProfile.name}</span>
+                  {userProfile.role && (
+                    <span className="hidden xl:inline text-[10px] font-mono text-[var(--uie-text-muted)] truncate">{userProfile.role}</span>
+                  )}
+                </div>
+                {userMenuContent && <ChevronDown className="w-3.5 h-3.5 text-[var(--uie-text-muted)] hidden md:inline" />}
+              </EngineButton>
+
+              {profileMenuOpen && userMenuContent && (
+                <div className="absolute right-0 top-11 z-50 w-72 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-elevated)] shadow-[var(--uie-shadow-lg)] p-3">
+                  {userMenuContent}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="flex-1 flex min-h-0 relative">
+        {showSidebar && (
+          <aside
+            style={{
+              width: sidebarCollapsed ? 68 : sidebarWidth,
+              background: sidebarAppearance?.backgroundGradient,
+              color: sidebarAppearance?.textColor,
+            }}
+            className={`uie-no-print relative overflow-hidden ${
+              lockViewportShell
+                ? 'sm:h-full'
+                : 'sm:sticky sm:top-0 sm:h-dvh sm:self-start'
+            } shrink-0 border-r ${
+              customTheme
+                ? 'border-white/10 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.35)]'
+                : 'border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)]'
+            } hidden sm:flex flex-col justify-between transition-[width] duration-150 ${
+              sidebarCollapsed ? 'p-2' : 'p-3'
+            }`}
+          >
+            {customTheme && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.12),transparent_55%),radial-gradient(circle_at_bottom_right,rgba(0,0,0,0.22),transparent_60%)]"
+              />
+            )}
+            {/* Optional Drag-to-Resize Handle */}
+            {resizableSidebar && !sidebarCollapsed && (
+              <div
+                onMouseDown={startResize}
+                onDoubleClick={() => setSidebarWidth(260)}
+                title="Drag to resize sidebar (double-click to reset)"
+                className="absolute top-0 -right-[2px] bottom-0 w-1.5 cursor-col-resize hover:bg-[var(--uie-accent-primary)]/45 transition-colors z-20"
+              />
+            )}
+
+            <div className="relative z-10 flex-1 min-h-0 space-y-3 overflow-y-auto overscroll-contain uie-scroll-thin pr-0.5">
+              {!sidebarCollapsed && workspaceSwitcher && (
+                <div
+                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--uie-radius-md)] border ${
+                    customTheme
+                      ? 'border-white/18 bg-white/10 text-white backdrop-blur-xs'
+                      : 'border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
+                  }`}
+                >
+                  <div className="w-6 h-6 rounded bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] flex items-center justify-center shrink-0">
+                    <Server className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold truncate">{workspaceSwitcher.label}</div>
+                    {workspaceSwitcher.sublabel && (
+                      <div className="text-[10px] font-mono uppercase tracking-wider opacity-75 truncate">
+                        {workspaceSwitcher.sublabel}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {!sidebarCollapsed && sidebarSearchable && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-[0.14em] opacity-75">
+                    <span>MENU</span>
+                    <div className="inline-flex items-center gap-1">
+                      <kbd
+                        className={`hidden md:inline-flex px-1 py-0.2 rounded text-[9px] font-mono ${
+                          customTheme
+                            ? 'bg-white/12 text-white/80'
+                            : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-muted)]'
+                        }`}
+                      >
+                        ⌘/
+                      </kbd>
+                      <Tooltip content={allExpanded ? t('shell.collapseAll') : t('shell.expandAll')} side="right">
+                        <EngineButton
+                          aria-label={allExpanded ? t('shell.collapseAll') : t('shell.expandAll')}
+                          onClick={toggleAllBranches}
+                          className={`p-1 rounded-[var(--uie-radius-sm)] transition-colors ${
+                            customTheme ? 'hover:bg-white/15 text-white' : 'hover:bg-[var(--uie-bg-hover)]'
+                          }`}
+                        >
+                          {allExpanded ? (
+                            <ChevronsDownUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronsUpDown className="w-3.5 h-3.5" />
+                          )}
+                        </EngineButton>
+                      </Tooltip>
+                    </div>
+                  </div>
+                  <EngineInput
+                    ref={sidebarSearchRef}
+                    size="sm"
+                    type="text"
+                    value={sidebarQuery}
+                    clearable
+                    onClear={() => setSidebarQuery('')}
+                    leadingIcon={<Search className="w-3.5 h-3.5" />}
+                    onChange={(e) => setSidebarQuery(e.target.value)}
+                    placeholder={t('shell.searchMenu')}
+                    wrapperClassName={
+                      customTheme
+                        ? '!bg-white/12 !border-white/20 focus-within:!bg-white/18 focus-within:!border-white/45 backdrop-blur-xs [&_input]:!text-white [&_input]:placeholder:!text-white/65 [&_.uie-input-affix]:!text-white/75 [&_.uie-input-clear]:!text-white'
+                        : ''
+                    }
+                    className="text-xs"
+                  />
+                </div>
+              )}
+
+              {!sidebarCollapsed && !sidebarSearchable && (
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] opacity-70">
+                  Workspace Modules
+                </div>
+              )}
+
+              <nav aria-label="Sidebar navigation" className="space-y-1">
+                {sidebarCollapsed
+                  ? navItems.map((item) => {
+                      const active = item.id === activeNavId;
+                      const ancestorActive = hasActiveDescendant(item, activeNavId);
+                      const hasKids = Boolean(item.children?.length);
+                      return (
+                        <Tooltip
+                          key={item.id}
+                          side="right"
+                          delayMs={40}
+                          content={item.label}
+                          badge={item.badge}
+                          description={hasKids ? `${item.children!.length} modules` : undefined}
+                          className="w-full"
+                        >
+                          <EngineButton
+                            aria-label={item.label}
+                            onMouseEnter={() => {
+                              if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
+                              setFlyoutItemId(hasKids ? item.id : null);
+                            }}
+                            onMouseLeave={() => {
+                              if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
+                              flyoutTimerRef.current = setTimeout(() => setFlyoutItemId(null), 160);
+                            }}
+                            onClick={() => {
+                              if (hasKids) {
+                                setFlyoutItemId((cur) => (cur === item.id ? null : item.id));
+                              } else {
+                                setFlyoutItemId(null);
+                                onSelectNav(item.id);
+                              }
+                            }}
+                            className={`w-full h-10 rounded-[var(--uie-radius-md)] flex items-center justify-center relative transition-all duration-150 ${
+                              active
+                                ? customTheme
+                                  ? 'bg-white text-[var(--uie-accent-primary)] shadow-md'
+                                  : 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] shadow-xs'
+                                : ancestorActive
+                                  ? customTheme
+                                    ? 'bg-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                                    : 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)]'
+                                  : customTheme
+                                    ? 'text-white/80 hover:bg-white/14 hover:text-white'
+                                    : 'text-[var(--uie-text-secondary)] hover:bg-[var(--uie-bg-hover)]'
+                            }`}
+                          >
+                            {item.icon ?? <Menu className="w-4 h-4" />}
+                            {item.badge && (
+                              <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--uie-success)]" />
+                            )}
+                          </EngineButton>
+                        </Tooltip>
+                      );
+                    })
+                  : visibleTree.length === 0 && deferredSidebarQuery.trim() ? (
+                    <div
+                      className={`px-3 py-4 rounded-[var(--uie-radius-md)] text-center text-[11px] space-y-1.5 ${
+                        customTheme ? 'bg-white/8 text-white/75' : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-muted)]'
+                      }`}
+                    >
+                      <div>No menu items match &ldquo;{deferredSidebarQuery.trim()}&rdquo;</div>
+                      <EngineButton
+                        onClick={() => setSidebarQuery('')}
+                        className={`text-[10.5px] font-semibold underline underline-offset-2 ${
+                          customTheme ? 'text-white' : 'text-[var(--uie-accent-primary)]'
+                        }`}
+                      >
+                        Clear search
+                      </EngineButton>
+                    </div>
+                  ) : (
+                    visibleTree.map((item) => renderTreeNode(item, 1))
+                  )}
+              </nav>
+            </div>
+
+            {!sidebarCollapsed && (quotaWidget || telemetryStatus || sidebarFooterExtras) && (
+              <div
+                className={`relative z-10 p-2.5 mt-3 rounded-[var(--uie-radius-md)] border space-y-2.5 shrink-0 ${
+                  customTheme
+                    ? 'border-white/15 bg-black/15 backdrop-blur-xs'
+                    : 'border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)]/70'
+                }`}
+              >
+                {quotaWidget && (
+                  <div className="p-2.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)] space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-mono">
+                      <span className="uppercase tracking-wider text-[var(--uie-text-muted)]">{quotaWidget.label}</span>
+                      <span className="font-semibold text-[var(--uie-success)]">{quotaWidget.percent}%</span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-[var(--uie-bg-surface)] overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--uie-success)] rounded-full"
+                        style={{ width: `${Math.min(100, Math.max(0, quotaWidget.percent))}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[var(--uie-text-muted)]">
+                      <span>{quotaWidget.usedText}</span>
+                      <span>{quotaWidget.capText}</span>
+                    </div>
+                  </div>
+                )}
+                {telemetryStatus && (
+                  <div className="flex items-center justify-between text-[10px] font-mono px-1 opacity-85">
+                    <span className="inline-flex items-center gap-1.5 uppercase tracking-wider">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          telemetryStatus.active !== false ? 'bg-emerald-400 animate-pulse' : 'opacity-40'
+                        }`}
+                      />
+                      {telemetryStatus.label}
+                    </span>
+                    {telemetryStatus.version && <span>{telemetryStatus.version}</span>}
+                  </div>
+                )}
+                {sidebarFooterExtras}
+              </div>
+            )}
+
+            {/* Floating 3-Level Flyout Menu for Collapsed 68px Icon Rail */}
+            {sidebarCollapsed && flyoutItem && (
+              <div
+                role="menu"
+                onMouseEnter={() => {
+                  if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
+                }}
+                onMouseLeave={() => {
+                  flyoutTimerRef.current = setTimeout(() => setFlyoutItemId(null), 160);
+                }}
+                style={{
+                  background: sidebarAppearance?.backgroundGradient ?? 'var(--uie-bg-elevated)',
+                  color: sidebarAppearance?.textColor ?? 'var(--uie-text-primary)',
+                }}
+                className="fixed left-[74px] top-20 z-50 w-64 max-h-[70vh] overflow-y-auto rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] shadow-[var(--uie-shadow-lg)] p-2.5 space-y-1.5"
+              >
+                <div className="text-[11px] font-bold uppercase tracking-wider px-2 pb-1.5 border-b border-white/15">
+                  {flyoutItem.label}
+                </div>
+                {flyoutItem.children?.map((child) => renderTreeNode(child, 2))}
+              </div>
+            )}
+          </aside>
+        )}
+
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          {topNavLevels && topNavLevels.primaryItems.length > 0 && (
+            <div className="uie-no-print shrink-0 bg-[var(--uie-bg-surface)]">
+              {/* Row 1: Main Parent anchor + its direct child group */}
+              <nav
+                aria-label="Top module navigation"
+                className="flex items-center gap-1 px-4 border-b border-[var(--uie-border-subtle)] overflow-x-auto uie-scroll-thin"
+              >
+                {topNavLevels.mainParent && (
+                  <>
+                    <EngineButton
+                      onClick={() => onSelectNav(findFirstLeafNavItem(topNavLevels.mainParent!).id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 my-1.5 rounded-[var(--uie-radius-sm)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] text-xs font-bold whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
+                    >
+                      {topNavLevels.mainParent.icon && (
+                        <span className="shrink-0">{topNavLevels.mainParent.icon}</span>
+                      )}
+                      <span>{topNavLevels.mainParent.label}</span>
+                    </EngineButton>
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--uie-text-muted)] shrink-0 mx-0.5" />
+                  </>
+                )}
+
+                {topNavLevels.primaryItems.map((item) => {
+                  const active = item.id === topNavLevels.activePrimaryId;
+                  return (
+                    <EngineButton
+                      key={item.id}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => onSelectNav(findFirstLeafNavItem(item).id)}
+                      className={`relative inline-flex items-center gap-1.5 px-2.5 h-10 text-xs whitespace-nowrap shrink-0 transition-colors ${
+                        active
+                          ? 'text-[var(--uie-accent-primary)] font-semibold'
+                          : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] font-medium'
+                      }`}
+                    >
+                      {item.icon && <span className="shrink-0 opacity-80">{item.icon}</span>}
+                      <span>{item.label}</span>
+                      {item.badge && (
+                        <span className="text-[10px] font-mono px-1.5 rounded-full bg-[var(--uie-bg-subtle)] text-[var(--uie-text-secondary)] border border-[var(--uie-border-subtle)]">
+                          {item.badge}
+                        </span>
+                      )}
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-1.5 right-1.5 bottom-0 h-[2px] bg-[var(--uie-accent-primary)] rounded-t-full"
+                        />
+                      )}
+                    </EngineButton>
+                  );
+                })}
+              </nav>
+
+              {/* Row 2: Active Primary child's nested child list */}
+              {topNavLevels.secondaryItems.length > 0 && (
+                <nav
+                  aria-label="Top secondary navigation"
+                  className="flex items-center gap-1 px-4 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)]/45 overflow-x-auto uie-scroll-thin"
+                >
+                  {topNavLevels.secondaryItems.map((sec) => {
+                    const active = sec.id === topNavLevels.activeSecondaryId;
+                    return (
+                      <EngineButton
+                        key={sec.id}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => onSelectNav(findFirstLeafNavItem(sec).id)}
+                        className={`relative inline-flex items-center gap-1.5 px-2.5 h-9 text-[12px] whitespace-nowrap shrink-0 transition-colors ${
+                          active
+                            ? 'text-[var(--uie-accent-primary)] font-semibold'
+                            : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] font-medium'
+                        }`}
+                      >
+                        <span>{sec.label}</span>
+                        {sec.badge && (
+                          <span className="text-[10px] font-mono px-1.5 rounded-full bg-[var(--uie-bg-surface)] text-[var(--uie-text-secondary)] border border-[var(--uie-border-subtle)]">
+                            {sec.badge}
+                          </span>
+                        )}
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-1.5 right-1.5 bottom-0 h-[2px] bg-[var(--uie-accent-primary)] rounded-t-full"
+                          />
+                        )}
+                      </EngineButton>
+                    );
+                  })}
+                </nav>
+              )}
+
+              {/* Row 3: Level 4 contextual child tabs */}
+              {topNavLevels.contextualTabs.length > 0 && (
+                <div
+                  role="tablist"
+                  aria-label="Top contextual tabs"
+                  className="flex items-center gap-1.5 px-4 py-1.5 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)]/70 overflow-x-auto uie-scroll-thin"
+                >
+                  {topNavLevels.contextualTabs.map((tab) => {
+                    const active = tab.id === topNavLevels.activeTabId;
+                    return (
+                      <EngineButton
+                        key={tab.id}
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => onSelectNav(findFirstLeafNavItem(tab).id)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--uie-radius-sm)] text-[11.5px] whitespace-nowrap shrink-0 transition-colors ${
+                          active
+                            ? 'bg-[var(--uie-bg-surface)] text-[var(--uie-accent-primary)] font-semibold border border-[var(--uie-border-subtle)] shadow-[var(--uie-shadow-sm)]'
+                            : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] font-medium border border-transparent'
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        {tab.badge && (
+                          <span className="text-[10px] font-mono px-1.5 rounded-full bg-[var(--uie-bg-subtle)] text-[var(--uie-text-secondary)] border border-[var(--uie-border-subtle)]">
+                            {tab.badge}
+                          </span>
+                        )}
+                      </EngineButton>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          <main
+            className={`flex-1 min-w-0 p-4 md:p-6 ${
+              lockViewportShell ? 'sm:overflow-y-auto uie-scroll-thin overscroll-y-contain print:overflow-visible' : ''
+            }`}
+          >
+            <div className={`mx-auto ${maxWidthClass}`}>{children}</div>
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,243 @@
+import { BlobUrlRegistry } from './blob-registry';
+import { verifyFileMagicSignature } from './magic-bytes';
+
+export type UploadStatus =
+  | 'queued'
+  | 'uploading'
+  | 'paused'
+  | 'scanning'
+  | 'verified'
+  | 'quarantined'
+  | 'failed'
+  | 'cancelled';
+
+export interface FileQueueItem {
+  id: string;
+  name: string;
+  size: number;
+  mime: string;
+  status: UploadStatus;
+  progressPct: number;
+  previewUrl?: string;
+  remoteId?: string;
+  error?: string;
+  slotId?: string;
+  expiryDate?: string;
+  uncommitted?: boolean;
+}
+
+export interface UploadRunnerHooks {
+  uploadFile: (
+    file: File,
+    options: { signal: AbortSignal; onProgress: (pct: number) => void; chunkSizeBytes: number }
+  ) => Promise<{ remoteId: string; status?: UploadStatus }>;
+  deleteOrphan?: (remoteId: string) => Promise<void>;
+}
+
+export class FileUploadQueue {
+  readonly blobRegistry = new BlobUrlRegistry();
+  private items: FileQueueItem[] = [];
+  private filesMap = new Map<string, File>();
+  private controllers = new Map<string, AbortController>();
+  private activeCount = 0;
+  private listeners = new Set<() => void>();
+
+  constructor(
+    private options: {
+      maxConcurrent?: number;
+      chunkSizeBytes?: number;
+      verifyMagicBytes?: boolean;
+      accept?: string[];
+      maxSizeBytes?: number;
+      hooks?: UploadRunnerHooks;
+    } = {}
+  ) {}
+
+  getItems = (): FileQueueItem[] => this.items;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  async enqueue(files: File[], slotId?: string) {
+    for (const file of files) {
+      const id = `f_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      if (this.options.maxSizeBytes && file.size > this.options.maxSizeBytes) {
+        this.items = [
+          ...this.items,
+          {
+            id,
+            name: file.name,
+            size: file.size,
+            mime: file.type || 'application/octet-stream',
+            status: 'failed',
+            progressPct: 0,
+            error: `File exceeds max size limit (${Math.round(this.options.maxSizeBytes / 1024)} KB).`,
+            slotId,
+          },
+        ];
+        this.emit();
+        continue;
+      }
+
+      if (this.options.verifyMagicBytes !== false) {
+        const check = await verifyFileMagicSignature(file, file.type, this.options.accept, file.name);
+        if (!check.ok) {
+          this.items = [
+            ...this.items,
+            {
+              id,
+              name: file.name,
+              size: file.size,
+              mime: file.type || 'application/octet-stream',
+              status: 'failed',
+              progressPct: 0,
+              error: check.reason,
+              slotId,
+            },
+          ];
+          this.emit();
+          continue;
+        }
+      }
+
+      const previewUrl = file.type.startsWith('image/')
+        ? this.blobRegistry.create(id, file)
+        : undefined;
+
+      this.filesMap.set(id, file);
+      this.items = [
+        ...this.items,
+        {
+          id,
+          name: file.name,
+          size: file.size,
+          mime: file.type || 'application/octet-stream',
+          status: 'queued',
+          progressPct: 0,
+          previewUrl,
+          slotId,
+        },
+      ];
+      this.emit();
+    }
+
+    this.pump();
+  }
+
+  private pump() {
+    const max = this.options.maxConcurrent ?? 3;
+    while (this.activeCount < max) {
+      const next = this.items.find((i) => i.status === 'queued');
+      if (!next) break;
+      void this.runUpload(next.id);
+    }
+  }
+
+  private async runUpload(id: string) {
+    const file = this.filesMap.get(id);
+    if (!file) return;
+
+    const ctrl = new AbortController();
+    this.controllers.set(id, ctrl);
+    this.activeCount++;
+    this.patchItem(id, { status: 'uploading', error: undefined });
+
+    try {
+      if (!this.options.hooks?.uploadFile) {
+        // FE-local driver completes cleanly in memory
+        this.patchItem(id, { status: 'verified', progressPct: 100, remoteId: id });
+      } else {
+        const res = await this.options.hooks.uploadFile(file, {
+          signal: ctrl.signal,
+          chunkSizeBytes: this.options.chunkSizeBytes ?? 5 * 1024 * 1024,
+          onProgress: (pct) => this.patchItem(id, { progressPct: pct }),
+        });
+        this.patchItem(id, {
+          status: res.status ?? 'verified',
+          progressPct: 100,
+          remoteId: res.remoteId,
+          uncommitted: true,
+        });
+      }
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError' || ctrl.signal.aborted) {
+        const cur = this.items.find((i) => i.id === id);
+        if (cur && cur.status !== 'paused' && cur.status !== 'cancelled') {
+          this.patchItem(id, { status: 'cancelled' });
+        }
+      } else {
+        this.patchItem(id, {
+          status: 'failed',
+          error: err instanceof Error ? err.message : 'Upload failed',
+        });
+      }
+    } finally {
+      this.controllers.delete(id);
+      this.activeCount = Math.max(0, this.activeCount - 1);
+      this.pump();
+    }
+  }
+
+  pause(id: string) {
+    this.patchItem(id, { status: 'paused' });
+    this.controllers.get(id)?.abort();
+  }
+
+  resume(id: string) {
+    const item = this.items.find((i) => i.id === id);
+    if (!item || item.status !== 'paused') return;
+    this.patchItem(id, { status: 'queued' });
+    this.pump();
+  }
+
+  cancel(id: string) {
+    this.patchItem(id, { status: 'cancelled' });
+    this.controllers.get(id)?.abort();
+    this.blobRegistry.revoke(id);
+  }
+
+  remove(id: string) {
+    this.cancel(id);
+    this.filesMap.delete(id);
+    this.items = this.items.filter((i) => i.id !== id);
+    this.emit();
+  }
+
+  async deleteUncommittedFiles(): Promise<string[]> {
+    const deletedIds: string[] = [];
+    const uncommitted = this.items.filter((i) => i.uncommitted && i.remoteId);
+    for (const item of uncommitted) {
+      if (item.remoteId) {
+        await this.options.hooks?.deleteOrphan?.(item.remoteId);
+        deletedIds.push(item.remoteId);
+        item.uncommitted = false;
+      }
+    }
+    return deletedIds;
+  }
+
+  commitAll() {
+    this.items = this.items.map((i) => ({ ...i, uncommitted: false }));
+    this.emit();
+  }
+
+  destroy() {
+    for (const c of this.controllers.values()) c.abort();
+    this.controllers.clear();
+    this.blobRegistry.revokeAll();
+  }
+
+  private patchItem(id: string, patch: Partial<FileQueueItem>) {
+    this.items = this.items.map((i) => (i.id === id ? { ...i, ...patch } : i));
+    this.emit();
+  }
+
+  private emit() {
+    for (const l of this.listeners) l();
+  }
+}

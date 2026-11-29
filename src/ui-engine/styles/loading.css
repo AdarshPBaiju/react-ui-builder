@@ -1,0 +1,124 @@
+@layer ui-engine {
+  @keyframes uie-shimmer-slide {
+    0% {
+      transform: translate3d(-100%, 0, 0);
+    }
+    100% {
+      transform: translate3d(100%, 0, 0);
+    }
+  }
+
+  @keyframes uie-pulse-opacity {
+    0%, 100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 0.95;
+    }
+  }
+
+  @keyframes uie-crossfade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .uie-skeleton-block {
+    position: relative;
+    overflow: hidden;
+    background-color: color-mix(in srgb, var(--uie-border-subtle) 72%, var(--uie-bg-subtle));
+    border-radius: var(--uie-radius-sm);
+    contain: layout style paint;
+  }
+
+  .uie-skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--uie-bg-surface) 55%, transparent) 50%,
+      transparent 100%
+    );
+    transform: translate3d(-100%, 0, 0);
+    animation: uie-shimmer-slide var(--uie-skel-speed, 1400ms) linear infinite;
+    will-change: transform;
+  }
+
+  .uie-skeleton-pulse {
+    animation: uie-pulse-opacity var(--uie-skel-speed, 1400ms) ease-in-out infinite;
+  }
+
+  [data-uie-anim="paused"] .uie-skeleton-shimmer::after,
+  [data-uie-anim="paused"] .uie-skeleton-pulse {
+    animation-play-state: paused !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .uie-skeleton-shimmer::after,
+    .uie-skeleton-pulse {
+      animation: none !important;
+    }
+  }
+
+  .uie-crossfade {
+    animation: uie-crossfade-in var(--uie-skel-crossfade, 140ms) ease-out;
+  }
+
+  .uie-top-progress {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 2.5px;
+    z-index: 9999;
+    background: linear-gradient(90deg, transparent, var(--uie-accent-primary), transparent);
+    transform: translate3d(-100%, 0, 0);
+    animation: uie-shimmer-slide 1100ms ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  @keyframes uie-loader-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes uie-loader-float {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes uie-loader-indeterminate {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(260%);
+    }
+  }
+
+  .uie-loader-ring {
+    animation: uie-loader-spin 850ms linear infinite;
+  }
+
+  .uie-loader-ring-reverse {
+    animation: uie-loader-spin 1350ms linear infinite reverse;
+  }
+
+  .uie-loader-float {
+    animation: uie-loader-float 2.2s ease-in-out infinite;
+  }
+
+  .uie-loader-indeterminate-bar {
+    width: 42%;
+    animation: uie-loader-indeterminate 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
