@@ -1,7 +1,32 @@
+import type { ImageMarkerShape, MarkerSeverity, AnnotationStatus, ImageMarkerValue } from '../engines/annotation-engine/image-markers';
 import type { z } from 'zod';
+import type { TimeUiMode } from '../engines/temporal-engine/time-ux';
 import type { ConditionRule, ComputeRule, PermissionRule } from './expression.types';
 import type { MaskingConfig } from '../engines/rule-engine/masking-engine';
 import type { SelectionBindingSchema } from '../engines/form-engine/selection-binding-engine';
+
+/** Presentation overrides for avatar fields, independent of capture resolution. */
+export interface AvatarAppearance {
+  layout?: 'inline' | 'stacked' | 'centered';
+  surface?: 'bordered' | 'subtle' | 'elevated' | 'dashed' | 'minimal';
+  previewSizePx?: number;
+  radius?: string;
+  padding?: string;
+  background?: string;
+  borderColor?: string;
+  showMetadata?: boolean;
+  title?: string;
+  description?: string;
+  placeholderText?: string;
+  webcamLabel?: string;
+  uploadLabel?: string;
+  buttonVariant?: 'solid' | 'soft' | 'outline' | 'ghost';
+  buttonSize?: 'xs' | 'sm' | 'md' | 'lg';
+  className?: string;
+  previewClassName?: string;
+  actionsClassName?: string;
+  studioClassName?: string;
+}
 
 export type FieldType =
   | 'text'
@@ -233,6 +258,8 @@ export interface FieldValidationRule {
 }
 
 export interface FieldUIOverride {
+  /** Fill the available height of a containing layout row. */
+  stretch?: boolean;
   variant?: 'outlined' | 'filled' | 'underlined' | 'glass' | 'brutal';
   size?: 'xs' | 'sm' | 'md' | 'lg';
   labelPlacement?: 'top' | 'left-inline' | 'floating' | 'hidden';
@@ -334,7 +361,14 @@ export interface FieldNode {
     loadAvailability?: (monthStart: string, monthEnd: string, signal: AbortSignal) => Promise<Array<{ date: string; reason?: string }>>;
     allowOvernightShift?: boolean;
     showPresets?: boolean;
-    timeUiMode?: 'hybrid-stepper' | 'slot-grid' | 'column-drum' | 'radial-dial';
+    /** Stable picker dimensions in pixels; clamped to the viewport. */
+    pickerHeight?: number;
+    pickerWidth?: number;
+    timeUiMode?: TimeUiMode;
+    /** Omit for all modes; a single entry pins the picker to that mode. */
+    allowedTimeUiModes?: TimeUiMode[];
+    /** Close after both hour and minute choices, or a complete time preset. */
+    autoCloseOnComplete?: boolean;
     allowTimeModeSwitch?: boolean;
     quickTimePresets?: string[];
     nudgeMinutes?: number[];
@@ -389,6 +423,22 @@ export interface FieldNode {
 
   // Spatial Image Annotation / Marking
   imageMarkerConfig?: {
+    toolLabels?: Partial<Record<ImageMarkerShape, string>>;
+    severityOptions?: Array<{ value: MarkerSeverity; label: string; color?: string }>;
+    statusOptions?: Array<{ value: AnnotationStatus; label: string }>;
+    maxMarkers?: number;
+    allowDeleteMarkers?: boolean;
+    imageChangePolicy?: 'clear' | 'preserve';
+    maxUploadBytes?: number;
+    dataSource?: {
+      loadImages?: (signal: AbortSignal) => Promise<Array<{ id: string; label: string; imageUrl: string }>>;
+      uploadImage?: (file: File, signal: AbortSignal) => Promise<{ imageUrl: string; label?: string }>;
+      save?: (value: ImageMarkerValue, signal: AbortSignal) => Promise<void>;
+    };
+
+    workspaceHeight?: number;
+    allowMoveMarkers?: boolean;
+    allowResizeMarkers?: boolean;
     allowImageUpload?: boolean;
     defaultImageUrl?: string;
     presetImages?: Array<{ id: string; label: string; imageUrl: string; category?: string }>;
@@ -466,6 +516,7 @@ export interface FieldNode {
   tableFormConfig?: TableFormConfig;
   selectionBindings?: SelectionBindingSchema[];
   avatarConfig?: {
+    appearance?: AvatarAppearance;
     shape?: 'circle' | 'square' | 'rounded-square';
     sizePx?: number;
     targetMaxKb?: number;
@@ -483,6 +534,7 @@ export interface FieldNode {
 }
 
 export interface GridLayoutNode {
+  align?: 'start' | 'center' | 'end' | 'stretch';
   kind: 'grid';
   id?: string;
   columns?: number;
@@ -510,7 +562,22 @@ export interface FlexLayoutNode {
   children: FormLayoutNode[];
 }
 
+/** Optional host overrides; omitted values follow the active theme tokens. */
+export interface AccordionAppearance {
+  radius?: string;
+  headerPadding?: string;
+  contentPadding?: string;
+  background?: string;
+  hoverBackground?: string;
+  borderColor?: string;
+  headerClassName?: string;
+  contentClassName?: string;
+  className?: string;
+  indicatorPosition?: 'start' | 'end';
+}
+
 export interface SectionLayoutNode {
+  appearance?: AccordionAppearance;
   kind: 'section';
   id?: string;
   title: string;
@@ -545,6 +612,7 @@ export interface TabsLayoutNode {
 }
 
 export interface AccordionPanelSchema {
+  appearance?: AccordionAppearance;
   id: string;
   title: string;
   subtitle?: string;
@@ -554,6 +622,7 @@ export interface AccordionPanelSchema {
 }
 
 export interface AccordionLayoutNode {
+  appearance?: AccordionAppearance;
   kind: 'accordion';
   id?: string;
   allowMultiple?: boolean;

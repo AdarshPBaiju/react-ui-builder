@@ -161,8 +161,8 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
     };
 
     return (
-      <div data-field-path={path} className="uie-subgrid-field space-y-1">
-        <div className="flex items-center justify-between gap-2">
+      <div data-field-path={path} className="uie-field-shell uie-subgrid-field">
+        <div className="uie-field-label-slot flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-[var(--uie-text-secondary)]">{field.label}</span>
           <span className="px-1.5 py-0.2 rounded text-[10px] font-mono uppercase bg-[var(--uie-bg-subtle)] text-[var(--uie-text-muted)] border border-[var(--uie-border-subtle)]">
             {maskResult.mode} mask
@@ -224,7 +224,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
 
   const labelEl =
     placement !== 'hidden' ? (
-      <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="uie-field-label-slot flex items-center gap-1.5 flex-wrap">
         <label
           htmlFor={inputId}
           className="uie-field-label text-xs font-semibold tracking-[-0.01em] flex items-center gap-1.5 select-none"
@@ -241,6 +241,9 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
             </Tooltip>
           )}
         </label>
+        {['code', 'formula'].includes(field.type) && (
+          <Badge tone="neutral" className="text-[10px] uppercase font-mono">{field.type}</Badge>
+        )}
         {lockState?.locked && (
           <span
             title={lockState.reason ?? 'Auto-filled & locked'}
@@ -269,7 +272,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   const hasAddons = Boolean(field.prefix || field.suffix);
 
   const controlBlock = (
-    <div className="min-w-0">
+    <div className="uie-field-control min-w-0">
       <div
         className={`relative flex min-w-0 items-stretch ${hasAddons ? 'uie-input-addon-group' : 'gap-1.5'}`}
         data-addon-start={field.prefix ? 'true' : undefined}
@@ -314,7 +317,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   }
 
   return (
-    <div data-field-path={path} data-has-error={hasError ? 'true' : 'false'} className="uie-field-shell uie-subgrid-field">
+    <div data-field-path={path} data-has-error={hasError ? 'true' : 'false'} className={`uie-field-shell uie-subgrid-field ${field.uiOverride?.stretch ? 'uie-field-stretch' : ''}`}>
       {labelEl}
       {controlBlock}
     </div>

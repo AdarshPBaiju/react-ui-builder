@@ -44,6 +44,7 @@ const NavHarnessControls: React.FC = () => {
 describe('Enterprise 4-Level Navigation System (Sidebar + Primary + Secondary + Tabs)', () => {
   beforeEach(() => {
     window.location.hash = '';
+    window.history.replaceState(null, '', window.location.pathname);
   });
 
   it('partitions primary modules by priority and preserves active item in visible strip', () => {
@@ -119,6 +120,26 @@ describe('Enterprise 4-Level Navigation System (Sidebar + Primary + Secondary + 
     expect(screen.getByRole('tab', { name: 'سياسة التجربة' })).toBeInTheDocument();
   });
 
+  it('opens context selectors and dismisses the mobile sidebar after navigation or Escape', () => {
+    render(<YafeiCommandCenterPage />);
+    const moduleButton = screen.getByRole('button', { name: /Module Healthcare/i });
+    fireEvent.click(moduleButton);
+    expect(moduleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByPlaceholderText(/Search module/)).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(moduleButton).toHaveAttribute('aria-expanded', 'false');
+
+    const openMenu = screen.getByRole('button', { name: 'Open navigation menu' });
+    fireEvent.click(openMenu);
+    expect(screen.getByRole('button', { name: 'Close navigation menu' })).toHaveAttribute('aria-expanded', 'true');
+    const sidebar = screen.getByRole('navigation', { name: 'Sidebar navigation' });
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Image Observations EMR' }));
+    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('runs unified hierarchical top-nav with original Yafei sidebar in YafeiCommandCenterPage', () => {
     render(<YafeiCommandCenterPage />);
 
@@ -133,6 +154,10 @@ describe('Enterprise 4-Level Navigation System (Sidebar + Primary + Secondary + 
     fireEvent.click(within(sidebarNav).getByRole('button', { name: /Ward 4B Census/i }));
     const topPrimary = screen.getByRole('navigation', { name: 'Top module navigation' });
     expect(within(topPrimary).getByRole('button', { name: 'Patients' })).toBeInTheDocument();
+    const rootNav = screen.getByRole('navigation', { name: 'Top level navigation' });
+    expect(within(rootNav).getByRole('button', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(within(rootNav).getByRole('button', { name: 'Appointments' })).toBeInTheDocument();
+    expect(within(rootNav).getByRole('button', { name: 'Patients' })).toHaveAttribute('aria-current', 'true');
     const inpatientBtn = within(topPrimary).getByRole('button', { name: /Inpatient Care/i });
     expect(inpatientBtn).toHaveAttribute('aria-current', 'page');
 

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useUIControl } from '../providers/UIControlProvider';
 import { EngineButton } from './Button';
+import type { AccordionAppearance } from '../../core/schemas/form.schema';
 
 export const Card: React.FC<{
   title?: React.ReactNode;
@@ -29,32 +30,66 @@ export const Card: React.FC<{
   );
 };
 
-export const Collapsible: React.FC<{
+export interface CollapsibleProps {
   title: string;
   subtitle?: string;
   badge?: React.ReactNode;
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  collapsible?: boolean;
+  appearance?: AccordionAppearance;
+  className?: string;
+  style?: React.CSSProperties;
   children: React.ReactNode;
-}> = ({ title, subtitle, badge, defaultOpen = true, children }) => {
-  const [open, setOpen] = useState(defaultOpen);
+}
+
+export const Collapsible: React.FC<CollapsibleProps> = ({
+  title, subtitle, badge, defaultOpen = true, open: controlledOpen,
+  onOpenChange, collapsible = true, appearance = {}, className = '', style, children,
+}) => {
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = !collapsible || (controlledOpen ?? internalOpen);
+  const id = useId();
+  const headerId = `${id}-header`;
+  const contentId = `${id}-content`;
+  const variables = {
+    '--uie-accordion-radius': appearance.radius,
+    '--uie-accordion-header-padding': appearance.headerPadding,
+    '--uie-accordion-content-padding': appearance.contentPadding,
+    '--uie-accordion-background': appearance.background,
+    '--uie-accordion-hover': appearance.hoverBackground,
+    '--uie-accordion-border': appearance.borderColor,
+    ...style,
+  } as React.CSSProperties;
   return (
-    <div className="border border-[var(--uie-border-subtle)] rounded-[var(--uie-radius-md)] bg-[var(--uie-bg-surface)]">
+    <section className={`uie-collapsible ${appearance.className ?? ''} ${className}`} style={variables} data-open={open}>
       <EngineButton
+        id={headerId}
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--uie-bg-subtle)] transition-colors"
+        aria-controls={contentId}
+        aria-disabled={!collapsible || undefined}
+        onClick={() => {
+          if (!collapsible) return;
+          setInternalOpen(!open);
+          onOpenChange?.(!open);
+        }}
+        className={`uie-collapsible-trigger w-full flex items-center gap-3 text-left transition-colors ${appearance.headerClassName ?? ''}`}
       >
-        <div className="flex items-center gap-2">
-          {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-          <div>
-            <div className="text-sm font-semibold text-[var(--uie-text-primary)]">{title}</div>
-            {subtitle && <div className="text-xs text-[var(--uie-text-secondary)]">{subtitle}</div>}
-          </div>
-        </div>
-        {badge}
+        {collapsible && appearance.indicatorPosition !== 'end' && (
+          open ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-[var(--uie-text-primary)] break-words">{title}</span>
+          {subtitle && <span className="block text-xs text-[var(--uie-text-secondary)]">{subtitle}</span>}
+        </span>
+        {badge && <span className="shrink-0">{badge}</span>}
+        {collapsible && appearance.indicatorPosition === 'end' && (
+          open ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />
+        )}
       </EngineButton>
-      {open && <div className="p-4 pt-2 border-t border-[var(--uie-border-subtle)]">{children}</div>}
-    </div>
+      {open && <div id={contentId} aria-labelledby={headerId} className={`uie-collapsible-content ${appearance.contentClassName ?? ''}`}>{children}</div>}
+    </section>
   );
 };
 

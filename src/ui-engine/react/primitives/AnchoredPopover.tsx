@@ -20,6 +20,8 @@ export interface AnchoredPopoverProps extends React.HTMLAttributes<HTMLDivElemen
   gap?: number;
   /** Hard ceiling for the panel height; it scrolls internally beyond this. */
   maxHeight?: number;
+  /** Reserve a stable panel height, clamped to available viewport space. */
+  height?: number;
   /** 'exact' pins the panel to the anchor width, 'min' only sets a minimum. */
   matchWidth?: 'exact' | 'min';
   /** Whether the panel itself scrolls when it is taller than the available space. */
@@ -56,6 +58,7 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
   align = 'start',
   gap = 6,
   maxHeight = 420,
+  height,
   matchWidth,
   scroll = true,
   minWidthPx,
@@ -87,14 +90,14 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
 
     const spaceBelow = viewportH - rect.bottom - gap - VIEWPORT_MARGIN;
     const spaceAbove = rect.top - gap - VIEWPORT_MARGIN;
-    const naturalHeight = Math.min(panel.scrollHeight || 0, maxHeight);
+    const naturalHeight = Math.min(height ?? (panel.scrollHeight || 0), maxHeight);
     // Flip only when the panel clearly fits better above.
     const placement: Placement =
-      spaceBelow < Math.min(naturalHeight, 220) && spaceAbove > spaceBelow ? 'top' : 'bottom';
+      spaceBelow < naturalHeight && spaceAbove > spaceBelow ? 'top' : 'bottom';
 
     const available = Math.max(120, placement === 'top' ? spaceAbove : spaceBelow);
-    const height = Math.min(maxHeight, available);
-    const renderedHeight = Math.min(naturalHeight || height, height);
+    const availableHeight = Math.min(maxHeight, available);
+    const renderedHeight = Math.min(naturalHeight || availableHeight, availableHeight);
 
     const rawLeft = align === 'end' ? rect.right - resolvedWidth : rect.left;
     const left = clamp(rawLeft, VIEWPORT_MARGIN, viewportW - resolvedWidth - VIEWPORT_MARGIN);
@@ -109,7 +112,7 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
       width: matchWidth === 'exact' ? resolvedWidth : undefined,
       minWidth:
         matchWidth === 'min' ? Math.min(Math.max(rect.width, minWidthPx ?? 0), maxViewportW) : minWidthPx,
-      maxHeight: height,
+      maxHeight: availableHeight,
       placement,
     };
 
@@ -124,7 +127,7 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
         ? prev
         : next
     );
-  }, [align, anchorRef, gap, matchWidth, maxHeight, minWidthPx]);
+  }, [align, anchorRef, gap, height, matchWidth, maxHeight, minWidthPx]);
 
   // Portal to <body>: UI roots establish layout containment (container-type),
   // which would otherwise become the containing block for position: fixed and
@@ -210,6 +213,7 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
         minWidth: geom?.minWidth,
         maxWidth: 'calc(100vw - 16px)',
         maxHeight: geom?.maxHeight,
+        height: height !== undefined && geom ? Math.min(height, geom.maxHeight) : undefined,
         overflowY: scroll ? 'auto' : 'hidden',
         overflowX: 'hidden',
         overscrollBehavior: 'contain',

@@ -27,7 +27,7 @@ import {
   shiftEndPreservingDuration,
 } from '../../../core/engines/temporal-engine/time-ux';
 import { checkWallTimeDstStatus } from '../../../core/engines/temporal-engine/dst-guard';
-import { TimePickerPanel } from './TimePickerPanel';
+import { TimePickerPanel, formatPickerTime } from './TimePickerPanel';
 import { TimeRangeDurationBar } from './TimeRangeDurationBar';
 import type { FieldComponentProps } from '../../providers/RegistryProvider';
 import { Badge } from '../../primitives/BadgeAvatar';
@@ -91,7 +91,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
 
   if (drill === 'year-groups') {
     return (
-      <div className="space-y-3">
+      <div className="uie-calendar-body space-y-3">
         <div className="flex items-center justify-between pb-2 border-b border-[var(--uie-border-subtle)]">
           <EngineButton
             aria-label="Previous century range"
@@ -151,7 +151,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
 
   if (drill === 'years') {
     return (
-      <div className="space-y-3">
+      <div className="uie-calendar-body space-y-3">
         <div className="flex items-center justify-between pb-2 border-b border-[var(--uie-border-subtle)]">
           <EngineButton
             aria-label="Previous decade"
@@ -208,7 +208,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
 
   if (drill === 'months') {
     return (
-      <div className="space-y-3">
+      <div className="uie-calendar-body space-y-3">
         <div className="flex items-center justify-between pb-2 border-b border-[var(--uie-border-subtle)]">
           <EngineButton
             aria-label="Previous year"
@@ -317,7 +317,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-y-1">
+      <div className="uie-calendar-days grid grid-cols-7 gap-y-1">
         {calendarCells.map((cell) => {
           const rangeMin =
             rangeStartIso && rangeEndIso
@@ -453,6 +453,8 @@ export const TemporalSegmentInput: React.FC<
   }, []);
 
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [dateTimePane, setDateTimePane] = useState<'date' | 'time'>('date');
+  const inputSize = compact ? 'sm' : field.uiOverride?.size ?? resolved.forms.inputSize ?? 'md';
   const [activeSeg, setActiveSeg] = useState<DateSegmentKey | TimeSegmentKey>('day');
   const [activeTimeSeg, setActiveTimeSeg] = useState<TimeSegmentKey>('hour');
   const [timeInputError, setTimeInputError] = useState<string | null>(null);
@@ -493,9 +495,11 @@ export const TemporalSegmentInput: React.FC<
   );
 
   const parsedSingle = useMemo<CalendarDate>(() => {
-    const candidate = resolvedSingleDisplay.wallDate || (typeof value === 'string' ? value : '');
+    const rangeValue = isRange && value && typeof value === 'object' ? value as { start?: string; end?: string } : null;
+    const rangeDate = rangeValue ? resolveTemporalDisplay(rangeValue.start || rangeValue.end || '', { mode: effectiveUtcMode, targetZone }).wallDate : '';
+    const candidate = rangeDate || resolvedSingleDisplay.wallDate || (typeof value === 'string' ? value : '');
     return parseCalendarDate(candidate) ?? todayRef;
-  }, [resolvedSingleDisplay.wallDate, value, todayRef]);
+  }, [resolvedSingleDisplay.wallDate, value, todayRef, isRange, effectiveUtcMode, targetZone]);
 
   const [viewYear, setViewYear] = useState(parsedSingle.year);
   const [viewMonth, setViewMonth] = useState(parsedSingle.month);
@@ -544,6 +548,7 @@ export const TemporalSegmentInput: React.FC<
     if (disabled || readOnly) return;
     setViewYear(parsedSingle.year);
     setViewMonth(parsedSingle.month);
+    if (!popoverOpen) setDateTimePane('date');
     setPopoverOpen((o) => !o);
     onTogglePopover?.();
   };
@@ -603,6 +608,7 @@ export const TemporalSegmentInput: React.FC<
 
         <AnchoredPopover
           open={popoverOpen}
+        height={field.temporalConfig?.pickerHeight ?? 400}
           anchorRef={rootRef}
           maxHeight={430}
           className={`uie-dropdown-panel uie-calendar-popover p-3.5 space-y-2.5 ${customPickerCls}`}
@@ -879,6 +885,7 @@ export const TemporalSegmentInput: React.FC<
 
         <AnchoredPopover
           open={popoverOpen}
+        height={field.temporalConfig?.pickerHeight ?? 400}
           anchorRef={rootRef}
           maxHeight={500}
           role="dialog"
@@ -889,6 +896,8 @@ export const TemporalSegmentInput: React.FC<
             value={displayedTime}
             timeFormat={effectiveTimeFormat}
             uiMode={field.temporalConfig?.timeUiMode}
+                allowedModes={field.temporalConfig?.allowedTimeUiModes}
+                autoCloseOnComplete={field.temporalConfig?.autoCloseOnComplete}
             allowModeSwitch={field.temporalConfig?.allowTimeModeSwitch}
             minuteStep={field.temporalConfig?.minuteStep}
             quickPresets={field.temporalConfig?.quickTimePresets}
@@ -943,11 +952,11 @@ export const TemporalSegmentInput: React.FC<
 
     return (
       <div ref={rootRef} className="relative w-full">
-        <div className="flex items-center gap-1.5 w-full min-w-0">
+        <div className="flex items-stretch gap-1.5 w-full min-w-0">
           <div className="flex-1 min-w-0">
             <EngineInput
               id={inputId}
-              size="sm"
+              size={inputSize}
               type="text"
               aria-label={`${field.label} start`}
               value={startDisp.wallDate ? (startDisp.wallTime ? `${startDisp.wallDate} ${startDisp.wallTime}` : startDisp.wallDate) : range.start ?? ''}
@@ -982,7 +991,7 @@ export const TemporalSegmentInput: React.FC<
           <span className="text-xs font-semibold text-[var(--uie-text-muted)] shrink-0">→</span>
           <div className="flex-1 min-w-0">
             <EngineInput
-              size="sm"
+              size={inputSize}
               type="text"
               aria-label={`${field.label} end`}
               value={endDisp.wallDate ? (endDisp.wallTime ? `${endDisp.wallDate} ${endDisp.wallTime}` : endDisp.wallDate) : range.end ?? ''}
@@ -1000,7 +1009,7 @@ export const TemporalSegmentInput: React.FC<
             disabled={disabled || readOnly}
             onClick={togglePopup}
             className={`inline-flex items-center justify-center rounded-[var(--uie-radius-sm)] border transition-colors shrink-0 ${
-              compact ? 'h-8 px-2' : 'h-[var(--uie-input-h)] px-3'
+              'self-stretch px-3'
             } ${
               popoverOpen
                 ? 'border-[var(--uie-accent-primary)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)]'
@@ -1027,6 +1036,7 @@ export const TemporalSegmentInput: React.FC<
 
         <AnchoredPopover
           open={popoverOpen}
+        height={field.temporalConfig?.pickerHeight ?? 400}
           anchorRef={rootRef}
           maxHeight={540}
           role="dialog"
@@ -1414,13 +1424,28 @@ export const TemporalSegmentInput: React.FC<
 
       <AnchoredPopover
         open={popoverOpen}
+        height={field.temporalConfig?.pickerHeight ?? 400}
         anchorRef={rootRef}
-        maxHeight={580}
+        maxHeight={field.temporalConfig?.pickerHeight ?? 400}
+        minWidthPx={field.temporalConfig?.pickerWidth ?? 360}
+        scroll={false}
         role="dialog"
         aria-label="Date picker calendar"
-        className={`uie-dropdown-panel uie-calendar-popover p-3.5 space-y-3 ${customPickerCls}`}
+        className={`uie-dropdown-panel uie-calendar-popover p-3 flex flex-col gap-3 ${customPickerCls}`}
       >
-          <CustomCalendarBody
+          {hasTime && (
+            <div role="tablist" aria-label="Date and time" className="flex gap-1 p-1 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] sticky top-0 z-10">
+              {(['date', 'time'] as const).map((pane) => (
+                <EngineButton key={pane} role="tab" aria-selected={dateTimePane === pane}
+                  onClick={() => setDateTimePane(pane)}
+                  className={`flex-1 py-2 text-xs font-semibold rounded-[var(--uie-radius-sm)] ${dateTimePane === pane ? 'bg-[var(--uie-bg-surface)] text-[var(--uie-accent-primary)] shadow-sm' : 'text-[var(--uie-text-secondary)]'}`}>
+                  {pane === 'date' ? 'Date' : `Time (${formatPickerTime(timeDraft, effectiveTimeFormat)})`}
+                </EngineButton>
+              ))}
+            </div>
+          )}
+          <div className="uie-temporal-panel-body min-h-0 flex-1 overflow-y-auto overscroll-contain uie-scroll-thin">
+          {(!hasTime || dateTimePane === 'date') && <CustomCalendarBody
             viewYear={viewYear}
             viewMonth={viewMonth}
             setViewYear={setViewYear}
@@ -1436,16 +1461,19 @@ export const TemporalSegmentInput: React.FC<
             onSelectDate={({ date }) => {
               commitDate(date);
               if (!hasTime) setPopoverOpen(false);
+              else setDateTimePane('time');
               onBlur();
             }}
-          />
+          />}
 
-          {hasTime && (
-            <div className="pt-2.5 border-t border-[var(--uie-border-subtle)] space-y-2">
+          {hasTime && dateTimePane === 'time' && (
+            <div className="uie-time-pane space-y-2">
               <TimePickerPanel
                 value={timeDraft}
                 timeFormat={effectiveTimeFormat}
                 uiMode={field.temporalConfig?.timeUiMode}
+                allowedModes={field.temporalConfig?.allowedTimeUiModes}
+                autoCloseOnComplete={field.temporalConfig?.autoCloseOnComplete}
                 allowModeSwitch={field.temporalConfig?.allowTimeModeSwitch}
                 minuteStep={field.temporalConfig?.minuteStep}
                 quickPresets={field.temporalConfig?.quickTimePresets}
@@ -1468,6 +1496,7 @@ export const TemporalSegmentInput: React.FC<
               )}
             </div>
           )}
+          </div>
         </AnchoredPopover>
     </div>
   );

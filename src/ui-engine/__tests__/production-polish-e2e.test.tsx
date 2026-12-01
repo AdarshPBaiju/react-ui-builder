@@ -484,7 +484,7 @@ describe('Production Polish End-to-End Integration Suite', () => {
     expect(screen.getByText('YAFEI')).toBeTruthy();
 
     // Sign Out from UserMenuPanel returns cleanly to SignInPage
-    const userMenuBtn = screen.getByRole('button', { name: /dr\. aria chen|yafei/i });
+    const userMenuBtn = screen.getByRole('button', { name: 'Profile menu' });
     fireEvent.click(userMenuBtn);
     fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
     expect(screen.getByRole('main', { name: 'Sign In Page' })).toBeTruthy();

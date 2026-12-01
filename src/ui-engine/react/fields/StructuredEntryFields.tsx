@@ -202,7 +202,7 @@ export const RichCodeField: React.FC<FieldComponentProps & { inputId: string }> 
 
     return (
       <div className="space-y-1.5 w-full">
-        <div className="flex items-center justify-between text-[11px]">
+        {field.type === 'rrule' && <div className="flex items-center justify-between text-[11px]">
           <Badge tone="neutral">
             <span className="inline-flex items-center gap-1 font-mono uppercase">
               {field.type === 'rrule' ? <Repeat className="w-3 h-3" /> : <Code2 className="w-3 h-3" />}
@@ -228,7 +228,7 @@ export const RichCodeField: React.FC<FieldComponentProps & { inputId: string }> 
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         <EngineTextarea
           id={inputId}

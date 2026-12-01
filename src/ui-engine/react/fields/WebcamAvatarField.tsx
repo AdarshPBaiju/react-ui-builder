@@ -9,6 +9,7 @@ import {
   Upload,
   VideoOff,
 } from 'lucide-react';
+import type { AvatarAppearance } from '../../core/schemas/form.schema';
 import type { FieldComponentProps } from '../providers/RegistryProvider';
 import {
   compressCanvasToTargetSize,
@@ -24,6 +25,9 @@ import { Button, EngineButton, IconButton } from '../primitives/Button';
 export interface WebcamAvatarFieldProps extends Partial<FieldComponentProps> {
   inputId?: string;
   displayMode?: 'edit' | 'detail' | 'inline-edit';
+  appearance?: AvatarAppearance;
+  className?: string;
+  style?: React.CSSProperties;
   shape?: AvatarShape;
   sizePx?: number;
   targetMaxKb?: number;
@@ -77,8 +81,14 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
   enableUpload: propEnableUpload,
   enableCrop: propEnableCrop,
   outputFormat: propOutputFormat,
+  appearance: propAppearance,
+  className = '',
+  style,
 }) => {
   const cfg = field?.avatarConfig;
+  const appearance = { ...cfg?.appearance, ...propAppearance };
+  const previewSize = Math.max(32, Math.min(256, appearance.previewSizePx ?? 80));
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const shape: AvatarShape = propShape ?? cfg?.shape ?? 'circle';
   const sizePx = Math.max(64, propSizePx ?? cfg?.sizePx ?? 256);
   const targetMaxKb = propTargetKb ?? cfg?.targetMaxKb ?? 120;
@@ -331,13 +341,23 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
     <div
       id={inputId}
       data-avatar-shape={shape}
-      className="rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] p-3.5 space-y-3 text-xs"
+      data-avatar-layout={appearance.layout ?? 'inline'}
+      data-avatar-surface={appearance.surface ?? 'bordered'}
+      className={`uie-avatar-field space-y-3 text-xs ${appearance.className ?? ''} ${className}`}
+      style={{
+        '--uie-avatar-radius': appearance.radius,
+        '--uie-avatar-padding': appearance.padding,
+        '--uie-avatar-bg': appearance.background,
+        '--uie-avatar-border': appearance.borderColor,
+        ...style,
+      } as React.CSSProperties}
     >
       {/* Top Preview & Action Row */}
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="uie-avatar-summary flex flex-wrap items-center gap-4">
         <div
           data-testid="avatar-preview-frame"
-          className={`w-20 h-20 overflow-hidden border-2 border-[var(--uie-border-strong)] bg-[var(--uie-bg-subtle)] flex items-center justify-center shrink-0 ${shapeRadiusCls}`}
+          style={{ width: previewSize, height: previewSize, maxWidth: '100%' }}
+          className={`overflow-hidden border-2 border-[var(--uie-border-strong)] bg-[var(--uie-bg-subtle)] flex items-center justify-center shrink-0 ${shapeRadiusCls} ${appearance.previewClassName ?? ''}`}
         >
           {currentVal?.dataUrl ? (
             <img
@@ -346,12 +366,16 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
               className="w-full h-full object-cover"
             />
           ) : (
-            <Camera className="w-6 h-6 text-[var(--uie-text-muted)]" />
+            appearance.placeholderText ? <span className="text-lg font-semibold text-[var(--uie-text-muted)]">{appearance.placeholderText}</span> : <Camera className="w-6 h-6 text-[var(--uie-text-muted)]" />
           )}
         </div>
 
-        <div className="space-y-2 flex-1 min-w-[min(200px,100%)]">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="uie-avatar-details space-y-2 flex-1 min-w-0">
+          {(appearance.title || appearance.description) && <div className="space-y-1">
+            {appearance.title && <div className="text-sm font-semibold">{appearance.title}</div>}
+            {appearance.description && <p className="text-xs text-[var(--uie-text-secondary)]">{appearance.description}</p>}
+          </div>}
+          {appearance.showMetadata !== false && <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone="neutral">{shape}</Badge>
             <Badge tone="info">Max {targetMaxKb} KB</Badge>
             {currentVal && (
@@ -359,35 +383,34 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
                 {(currentVal.sizeBytes / 1024).toFixed(1)} KB • q{Math.round(currentVal.qualityUsed * 100)}
               </Badge>
             )}
-          </div>
+          </div>}
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className={`uie-avatar-actions flex flex-wrap items-center gap-2 ${appearance.actionsClassName ?? ''}`}>
             {enableWebcam && !cameraOpen && (
               <Button
-                size="xs"
-                variant="soft"
+                size={appearance.buttonSize ?? 'xs'}
+                variant={appearance.buttonVariant ?? 'soft'}
                 intent="primary"
                 disabled={disabled}
                 leftIcon={<Camera className="w-3.5 h-3.5" />}
                 onClick={() => void startCamera()}
               >
-                Open Webcam
+                {appearance.webcamLabel ?? 'Open Webcam'}
               </Button>
             )}
 
             {enableUpload && (
-              <label className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:border-[var(--uie-accent-primary)] font-semibold text-[var(--uie-text-primary)] cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload Image</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  aria-label="Upload profile picture"
-                  disabled={disabled}
-                  className="hidden"
-                  onChange={(e) => handleFileUpload(e.target.files?.[0])}
-                />
-              </label>
+              <>
+                <Button size={appearance.buttonSize ?? 'xs'} variant={appearance.buttonVariant ?? 'outline'} intent="neutral"
+                  disabled={disabled} leftIcon={<Upload className="w-3.5 h-3.5" />} onClick={() => uploadInputRef.current?.click()}>
+                  {appearance.uploadLabel ?? 'Upload Image'}
+                </Button>
+                <input ref={uploadInputRef} type="file" accept="image/*" aria-label="Upload profile picture"
+                  disabled={disabled} className="hidden" onChange={(e) => {
+                    handleFileUpload(e.target.files?.[0]);
+                    e.target.value = '';
+                  }} />
+              </>
             )}
 
             {currentVal && (
@@ -415,8 +438,8 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
 
       {/* Live Webcam Viewfinder */}
       {cameraOpen && (
-        <div className="p-3 rounded-[var(--uie-radius-md)] border border-[var(--uie-accent-primary)]/40 bg-[var(--uie-bg-subtle)]/50 space-y-2.5">
-          <div className="relative mx-auto w-56 h-56 overflow-hidden border-2 border-[var(--uie-accent-primary)] bg-black">
+        <div className={`p-3 rounded-[var(--uie-radius-md)] border border-[var(--uie-accent-primary)]/40 bg-[var(--uie-bg-subtle)]/50 space-y-2.5 ${appearance.studioClassName ?? ''}`}>
+          <div className="relative mx-auto w-56 max-w-full aspect-square overflow-hidden border-2 border-[var(--uie-accent-primary)] bg-black">
             <video
               ref={videoRef}
               playsInline
@@ -429,7 +452,7 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
               className={`pointer-events-none absolute inset-2 border-2 border-dashed border-white/80 ${shapeRadiusCls}`}
             />
           </div>
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <Button
               size="xs"
               variant="outline"

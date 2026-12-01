@@ -12,6 +12,7 @@ import {
   Search,
   Server,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { useUIControl } from '../providers/UIControlProvider';
 import { useKeybinding } from '../keymap/KeymapProvider';
@@ -21,6 +22,8 @@ import { useI18n } from '../hooks/useI18n';
 import { Avatar, Badge, type BadgeTone } from '../primitives/BadgeAvatar';
 import { Button, EngineButton, IconButton } from '../primitives/Button';
 import { EngineInput } from '../primitives/EngineInput';
+import { StyledSelect } from '../primitives/StyledSelect';
+import { isInsideFloatingPanel } from '../primitives/AnchoredPopover';
 import { Tooltip } from '../primitives/PopoverTooltip';
 
 export interface NavItem {
@@ -63,6 +66,10 @@ export interface ContextSegment {
 }
 
 export interface SidebarAppearance {
+  /** Opt-in navigation treatment; hosts choose their own sidebar design. */
+  navigationStyle?: 'default' | 'flat';
+  fixedControls?: boolean;
+  hideScrollbar?: boolean;
   /** Custom sidebar gradient background (e.g. Healthcare #045B4D, Accounting #00768C) */
   backgroundGradient?: string;
   textColor?: string;
@@ -229,6 +236,39 @@ export const AppShell: React.FC<AppShellProps> = ({
   const { t } = useI18n();
   const layout = resolved.shell.layout;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [activeNavId]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileSidebarOpen(false);
+        setOpenSegmentId(null);
+        setProfileMenuOpen(false);
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement;
+      if (!sidebarRef.current?.contains(target) && !target.closest('[aria-controls="app-shell-sidebar"]')) {
+        setMobileSidebarOpen(false);
+      }
+      if (!headerRef.current?.contains(target) && !isInsideFloatingPanel(target)) {
+        setOpenSegmentId(null);
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, []);
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [allExpanded, setAllExpanded] = useState(false);
@@ -294,6 +334,19 @@ export const AppShell: React.FC<AppShellProps> = ({
     [hierarchicalTopNav, navItems, activeNavId]
   );
 
+  const mobileNavigation = useMemo(() => {
+    const root = findNavChain(navItems, activeNavId)?.[0] ?? navItems[0];
+    const pages: Array<{ value: string; label: string; description?: string }> = [];
+    const collect = (items: NavItem[], parents: string[] = []) => {
+      for (const item of items) {
+        if (item.children?.length) collect(item.children, [...parents, item.label]);
+        else pages.push({ value: item.id, label: item.label, description: parents.join(' / ') || undefined });
+      }
+    };
+    if (root?.children?.length) collect(root.children);
+    return { root, pages };
+  }, [navItems, activeNavId]);
+
   useKeybinding(
     'app-shell:toggle-sidebar',
     '$mod+b',
@@ -330,6 +383,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }
 
   const showSidebar =
+    hierarchicalTopNav ||
     layout === 'sidebar-left' ||
     layout === 'sidebar-collapsible' ||
     layout === 'dual-contextual-nav';
@@ -387,14 +441,14 @@ export const AppShell: React.FC<AppShellProps> = ({
       ? 'text-white/80 hover:bg-white/12 hover:text-white'
       : 'text-[var(--uie-text-secondary)] hover:bg-[var(--uie-bg-hover)] hover:text-[var(--uie-text-primary)]';
     const activeCls = customTheme
-      ? 'bg-white/20 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.14)] backdrop-blur-xs'
+      ? 'bg-black/25 text-white font-semibold'
       : 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold shadow-[inset_0_0_0_1px_var(--uie-accent-primary)]/20';
     const ancestorCls = customTheme
-      ? 'bg-white/10 text-white font-semibold'
+      ? 'bg-black/15 text-white font-semibold'
       : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)] font-semibold';
 
     return (
-      <div key={item.id} className="space-y-0.5">
+      <div key={item.id} className="space-y-0.5" data-sidebar-style={sidebarAppearance?.navigationStyle} data-nav-depth={depth}>
         <Tooltip
           side="right"
           delayMs={140}
@@ -405,6 +459,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           className="w-full"
         >
           <EngineButton
+            data-sidebar-row="true"
+            data-ancestor-active={ancestorActive || undefined}
             aria-expanded={hasKids ? isExpanded : undefined}
             aria-current={active ? 'page' : undefined}
             onClick={() => {
@@ -417,6 +473,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 }
               } else {
                 onSelectNav(item.id);
+                if (!hasKids) setMobileSidebarOpen(false);
                 if (hasKids) toggleGroup(item.id);
               }
             }}
@@ -429,6 +486,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {active && (
               <span
                 aria-hidden="true"
+                data-sidebar-active-indicator="true"
                 className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${
                   customTheme ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.65)]' : 'bg-[var(--uie-accent-primary)]'
                 }`}
@@ -498,6 +556,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {hasKids && isExpanded && (
           <div
+            data-sidebar-children="true"
             className={`ml-3.5 pl-2.5 border-l space-y-0.5 py-0.5 ${
               customTheme ? 'border-white/20' : 'border-[var(--uie-border-subtle)]'
             }`}
@@ -511,6 +570,43 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const flyoutItem = flyoutItemId ? navItems.find((n) => n.id === flyoutItemId) : undefined;
 
+  const headerActions = (
+    <>
+          {headerExtras}
+          <LanguageSwitcher compact />
+          <ThemeModeToggle variant="icon" />
+          {typeof notificationCount === 'number' && (
+            <Tooltip content={t('shell.notifications')} side="bottom">
+              <EngineButton
+                aria-label={t('shell.notifications')}
+                onClick={onOpenNotifications}
+                className="relative p-1.5 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-secondary)]"
+              >
+                <Bell className="w-4 h-4" />
+                {notificationCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--uie-danger)] text-white font-mono text-[9px] font-bold flex items-center justify-center">
+                    {notificationCount}
+                  </span>
+                )}
+              </EngineButton>
+            </Tooltip>
+          )}
+          {onOpenControlDrawer && (
+            <Button
+              size="sm"
+              variant="outline"
+              intent="neutral"
+              leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+              onClick={onOpenControlDrawer}
+              aria-label={t('shell.uiControl')}
+              title={t('shell.uiControl')}
+            >
+              <span className="hidden lg:inline">{t('shell.uiControl')}</span>
+            </Button>
+          )}
+    </>
+  );
+
   const lockViewportShell = resolved.shell.stickyHeader;
 
   return (
@@ -522,27 +618,12 @@ export const AppShell: React.FC<AppShellProps> = ({
       } flex flex-col bg-[var(--uie-bg-canvas)] text-[var(--uie-text-primary)]`}
     >
       <header
-        className={`uie-no-print border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] px-2.5 sm:px-4 h-14 shrink-0 flex items-center justify-between gap-2 overflow-x-clip ${
+        ref={headerRef}
+        className={`uie-no-print border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] px-2.5 sm:px-4 h-14 shrink-0 flex flex-nowrap items-center justify-between gap-x-2 gap-y-0 ${
           lockViewportShell ? 'sticky top-0 sm:relative z-30' : 'relative z-20'
         }`}
       >
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
-          {showSidebar && (
-            <IconButton
-              ariaLabel="Toggle sidebar"
-              variant="ghost"
-              intent="neutral"
-              icon={
-                sidebarCollapsed ? (
-                  <PanelLeftOpen className="w-4 h-4" />
-                ) : (
-                  <PanelLeftClose className="w-4 h-4" />
-                )
-              }
-              onClick={() => setSidebarCollapsed((c) => !c)}
-            />
-          )}
-
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             {brandLogo}
             <div className="leading-tight min-w-0">
@@ -554,6 +635,43 @@ export const AppShell: React.FC<AppShellProps> = ({
               )}
             </div>
           </div>
+
+          {showSidebar && (
+            <div className="hidden sm:block shrink-0">
+              <IconButton
+                ariaLabel="Toggle sidebar"
+                aria-expanded={!sidebarCollapsed}
+                aria-controls="app-shell-sidebar"
+                variant="ghost"
+                intent="neutral"
+                icon={
+                  sidebarCollapsed ? (
+                    <PanelLeftOpen className="w-4 h-4" />
+                  ) : (
+                    <PanelLeftClose className="w-4 h-4" />
+                  )
+                }
+                onClick={() => setSidebarCollapsed((c) => !c)}
+              />
+            </div>
+          )}
+
+          {showSidebar && (
+            <IconButton
+              ariaLabel={mobileSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="sm:hidden shrink-0"
+              variant="ghost"
+              intent="neutral"
+              aria-expanded={mobileSidebarOpen}
+              aria-controls="app-shell-sidebar"
+              icon={mobileSidebarOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              onClick={() => {
+                setSidebarCollapsed(false);
+                setProfileMenuOpen(false);
+                setMobileSidebarOpen((open) => !open);
+              }}
+            />
+          )}
 
           {/* 3-Segment Workspace Context Strip (Module / Business Unit / Branch) */}
           {contextSegments && contextSegments.length > 0 && (
@@ -572,6 +690,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                       <EngineButton
                         aria-label={`${seg.label} ${seg.valueLabel}`}
                         title={`${seg.label}: ${seg.valueLabel}`}
+                        aria-expanded={open}
+                        aria-controls={`context-options-${seg.id}`}
                         onClick={() => {
                           setSegSearch('');
                           setOpenSegmentId((cur) => (cur === seg.id ? null : seg.id));
@@ -595,7 +715,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       </EngineButton>
 
                       {open && (
-                        <div className="absolute left-0 top-11 z-50 w-64 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-elevated)] shadow-[var(--uie-shadow-lg)] p-2 space-y-1.5">
+                        <div id={`context-options-${seg.id}`} className="absolute left-0 top-11 z-50 w-64 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-elevated)] shadow-[var(--uie-shadow-lg)] p-2 space-y-1.5">
                           <EngineInput
                             size="sm"
                             type="search"
@@ -681,7 +801,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0">
+        <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 min-w-0 ml-auto">
           {statusPill && (
             <div className="hidden min-[1750px]:flex shrink-0">
               <Badge tone={statusPill.tone ?? 'success'} variant="dot" className="whitespace-nowrap">
@@ -689,42 +809,17 @@ export const AppShell: React.FC<AppShellProps> = ({
               </Badge>
             </div>
           )}
-          {headerExtras}
-          <LanguageSwitcher compact />
-          <ThemeModeToggle variant="icon" />
-          {typeof notificationCount === 'number' && (
-            <Tooltip content={t('shell.notifications')} side="bottom">
-              <EngineButton
-                aria-label={t('shell.notifications')}
-                onClick={onOpenNotifications}
-                className="relative p-1.5 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-secondary)]"
-              >
-                <Bell className="w-4 h-4" />
-                {notificationCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--uie-danger)] text-white font-mono text-[9px] font-bold flex items-center justify-center">
-                    {notificationCount}
-                  </span>
-                )}
-              </EngineButton>
-            </Tooltip>
-          )}
-          {onOpenControlDrawer && (
-            <Button
-              size="sm"
-              variant="outline"
-              intent="neutral"
-              leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-              onClick={onOpenControlDrawer}
-              aria-label={t('shell.uiControl')}
-              title={t('shell.uiControl')}
-            >
-              <span className="hidden lg:inline">{t('shell.uiControl')}</span>
-            </Button>
-          )}
+          <div className={userProfile ? 'hidden sm:flex items-center gap-1.5' : 'flex items-center gap-1.5'}>{headerActions}</div>
           {userProfile && (
             <div className="relative pl-1.5 lg:pl-2 border-l border-[var(--uie-border-subtle)]">
               <EngineButton
-                onClick={() => setProfileMenuOpen((o) => !o)}
+                aria-label="Profile menu"
+                aria-expanded={profileMenuOpen}
+                aria-controls="app-shell-profile-menu"
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  setProfileMenuOpen((o) => !o);
+                }}
                 title={`${userProfile.name}${userProfile.role ? ` — ${userProfile.role}` : ''}`}
                 className="flex items-center gap-1.5 lg:gap-2 rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)] px-1 lg:px-1.5 py-1 text-left min-w-0"
               >
@@ -738,8 +833,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {userMenuContent && <ChevronDown className="w-3.5 h-3.5 text-[var(--uie-text-muted)] hidden md:inline" />}
               </EngineButton>
 
-              {profileMenuOpen && userMenuContent && (
-                <div className="absolute right-0 top-11 z-50 w-72 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-elevated)] shadow-[var(--uie-shadow-lg)] p-3">
+              {profileMenuOpen && (
+                <div id="app-shell-profile-menu" className="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-24px)] max-h-[calc(100dvh-72px)] overflow-y-auto rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-elevated)] shadow-[var(--uie-shadow-lg)] p-3">
+                  <div className="sm:hidden space-y-3 mb-3 pb-3 border-b border-[var(--uie-border-subtle)]">
+                    <div className="text-sm font-semibold">{userProfile.name}</div>
+                    <div className="flex flex-wrap items-center gap-2" aria-label="Quick actions">{headerActions}</div>
+                  </div>
                   {userMenuContent}
                 </div>
               )}
@@ -749,14 +848,24 @@ export const AppShell: React.FC<AppShellProps> = ({
       </header>
 
       <div className="flex-1 flex min-h-0 relative">
+        {showSidebar && mobileSidebarOpen && (
+          <EngineButton
+            aria-label="Close navigation backdrop"
+            className="sm:hidden fixed inset-0 top-14 z-30 bg-black/40"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+        )}
         {showSidebar && (
           <aside
+            id="app-shell-sidebar"
+            ref={sidebarRef}
+            aria-label="Workspace sidebar"
             style={{
               width: sidebarCollapsed ? 68 : sidebarWidth,
               background: sidebarAppearance?.backgroundGradient,
               color: sidebarAppearance?.textColor,
             }}
-            className={`uie-no-print relative overflow-hidden ${
+            className={`uie-no-print ${mobileSidebarOpen ? 'fixed top-14 bottom-0 left-0 z-40 flex max-w-[85vw]' : 'hidden'} sm:relative sm:top-auto sm:bottom-auto sm:left-auto sm:z-auto sm:flex overflow-hidden ${
               lockViewportShell
                 ? 'sm:h-full'
                 : 'sm:sticky sm:top-0 sm:h-dvh sm:self-start'
@@ -764,11 +873,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               customTheme
                 ? 'border-white/10 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.35)]'
                 : 'border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)]'
-            } hidden sm:flex flex-col justify-between transition-[width] duration-150 ${
+            } flex-col justify-between transition-[width] duration-150 ${
               sidebarCollapsed ? 'p-2' : 'p-3'
             }`}
           >
-            {customTheme && (
+            {customTheme && sidebarAppearance?.navigationStyle !== 'flat' && (
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.12),transparent_55%),radial-gradient(circle_at_bottom_right,rgba(0,0,0,0.22),transparent_60%)]"
@@ -784,7 +893,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               />
             )}
 
-            <div className="relative z-10 flex-1 min-h-0 space-y-3 overflow-y-auto overscroll-contain uie-scroll-thin pr-0.5">
+            <div className={`relative z-10 flex-1 min-h-0 space-y-3 pr-0.5 ${sidebarAppearance?.fixedControls ? 'flex flex-col overflow-hidden [&>*]:shrink-0' : 'overflow-y-auto overscroll-contain uie-scroll-thin'} ${sidebarAppearance?.hideScrollbar ? 'uie-sidebar-scroll-hidden' : ''}`}>
+
               {!sidebarCollapsed && workspaceSwitcher && (
                 <div
                   className={`flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--uie-radius-md)] border ${
@@ -864,7 +974,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </div>
               )}
 
-              <nav aria-label="Sidebar navigation" className="space-y-1">
+              <nav aria-label="Sidebar navigation" tabIndex={0} className={`space-y-1 min-w-0 ${sidebarAppearance?.fixedControls ? 'flex-1 min-h-0 !shrink overflow-y-auto overflow-x-hidden overscroll-contain' : ''} ${sidebarAppearance?.hideScrollbar ? 'uie-sidebar-scroll-hidden' : 'uie-scroll-thin'}`}>
                 {sidebarCollapsed
                   ? navItems.map((item) => {
                       const active = item.id === activeNavId;
@@ -1011,8 +1121,52 @@ export const AppShell: React.FC<AppShellProps> = ({
         )}
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          {topNavLevels && mobileNavigation.root && (
+            <nav aria-label="Mobile page navigation" className="uie-no-print sm:hidden grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 p-3 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] shrink-0">
+              <div className={mobileNavigation.pages.length ? 'min-w-0' : 'min-w-0 col-span-full'}>
+                <div className="text-xs font-medium text-[var(--uie-text-muted)] mb-1">Section</div>
+                <StyledSelect
+                  ariaLabel="Navigation section"
+                  value={mobileNavigation.root.id}
+                  options={navItems.map((item) => ({ value: item.id, label: item.label }))}
+                  onChange={(id) => {
+                    const item = navItems.find((node) => node.id === id);
+                    if (item) onSelectNav(findFirstLeafNavItem(item).id);
+                  }}
+                  className="w-full min-h-11"
+                />
+              </div>
+              {mobileNavigation.pages.length > 0 && (
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[var(--uie-text-muted)] mb-1">Page</div>
+                  <StyledSelect
+                    ariaLabel="Navigation page"
+                    value={activeNavId}
+                    options={mobileNavigation.pages}
+                    onChange={onSelectNav}
+                    searchable={mobileNavigation.pages.length > 6}
+                    className="w-full min-h-11"
+                  />
+                </div>
+              )}
+            </nav>
+          )}
           {topNavLevels && topNavLevels.primaryItems.length > 0 && (
-            <div className="uie-no-print shrink-0 bg-[var(--uie-bg-surface)]">
+            <div className="uie-no-print hidden sm:block shrink-0 bg-[var(--uie-bg-surface)]">
+              {topNavLevels.mainParent && (
+                <nav aria-label="Top level navigation" className="flex items-center gap-1 px-4 border-b border-[var(--uie-border-subtle)] overflow-x-auto uie-scroll-thin">
+                  {navItems.map((item) => (
+                    <EngineButton
+                      key={item.id}
+                      aria-current={item.id === topNavLevels.mainParent?.id ? 'true' : undefined}
+                      onClick={() => onSelectNav(findFirstLeafNavItem(item).id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 h-10 text-xs whitespace-nowrap shrink-0 border-b-2 ${item.id === topNavLevels.mainParent?.id ? 'border-[var(--uie-accent-primary)] text-[var(--uie-accent-primary)] font-semibold' : 'border-transparent text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)]'}`}
+                    >
+                      {item.icon}{item.label}
+                    </EngineButton>
+                  ))}
+                </nav>
+              )}
               {/* Row 1: Main Parent anchor + its direct child group */}
               <nav
                 aria-label="Top module navigation"

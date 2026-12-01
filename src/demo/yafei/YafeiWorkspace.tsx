@@ -385,7 +385,7 @@ export const YafeiWorkspace: React.FC<{
 
   const displayUserName = signedInUser || activeRole.user;
   const sidebarAppearance = useMemo(
-    () => ({ backgroundGradient: modMeta.sidebarGradient, textColor: '#ffffff' }),
+    () => ({ backgroundGradient: modMeta.sidebarGradient, textColor: '#ffffff', navigationStyle: 'flat' as const, fixedControls: true, hideScrollbar: true }),
     [modMeta.sidebarGradient]
   );
   const telemetryStatus = useMemo(

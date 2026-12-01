@@ -1,5 +1,8 @@
 import {
   Activity,
+  ClipboardList,
+  ScanLine,
+  UserPlus,
   BadgeCheck,
   Calendar,
   FileText,
@@ -22,11 +25,12 @@ export const NAV_TREES: Record<YafeiModuleId, NavItem[]> = {
       icon: <Users className="w-4 h-4" />,
       defaultExpanded: true,
       children: [
-        { id: 'hc-pat-dir', label: 'Patient Directory' },
-        { id: 'hc-img-obs', label: 'Image Observations', badge: 'EMR' },
+        { id: 'hc-pat-dir', label: 'Patient Directory', icon: <ClipboardList className="w-4 h-4" /> },
+        { id: 'hc-img-obs', label: 'Image Observations', icon: <ScanLine className="w-4 h-4" />, badge: 'EMR' },
         {
           id: 'hc-inpatient',
           label: 'Inpatient Care',
+          icon: <Activity className="w-4 h-4" />,
           defaultExpanded: true,
           children: [
             { id: 'hc-ward-4b', label: 'Ward 4B Census', badge: '42' },
@@ -34,10 +38,11 @@ export const NAV_TREES: Record<YafeiModuleId, NavItem[]> = {
             { id: 'hc-icu-trans', label: 'ICU Transfers', badge: '3' },
           ],
         },
-        { id: 'hc-pat-reg', label: 'Rapid Registration' },
+        { id: 'hc-pat-reg', label: 'Rapid Registration', icon: <UserPlus className="w-4 h-4" /> },
         {
           id: 'hc-disc-rec',
           label: 'Discharge & Records',
+          icon: <FileText className="w-4 h-4" />,
           children: [
             { id: 'hc-disc-plan', label: 'Discharge Planning', badge: '23' },
             { id: 'hc-mpi', label: 'MPI Archive' },

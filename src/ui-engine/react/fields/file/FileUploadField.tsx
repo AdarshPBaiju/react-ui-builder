@@ -112,7 +112,7 @@ export const FileUploadField: React.FC<
 
   if (field.presentation === 'structured-slots' && cfg.structuredSlots?.length) {
     return (
-      <div id={inputId} className="space-y-2.5 w-full">
+      <div id={inputId} className={`space-y-2.5 w-full ${field.uiOverride?.stretch ? 'uie-file-stretch' : ''}`}>
         {cfg.structuredSlots.map((slot) => {
           const matched = items.find((i) => i.slotId === slot.id);
           const slotFormats = describeAcceptedFormats(slot.accept ?? cfg.accept);
@@ -179,7 +179,7 @@ export const FileUploadField: React.FC<
   return (
     <div
       id={inputId}
-      className="space-y-2.5 w-full"
+      className={`space-y-2.5 w-full ${field.uiOverride?.stretch ? 'uie-file-stretch' : ''}`}
       onPaste={(e) => {
         if (disabled || readOnly || !resolved.files.upload.allowClipboardPaste) return;
         const files = e.clipboardData.files;

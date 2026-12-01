@@ -121,6 +121,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
     ): string => {
       const canvas = canvasRef.current;
       if (canvas) {
+        redrawCanvas(allStrokes);
         try {
           const url = canvas.toDataURL('image/png');
           if (url && url.startsWith('data:image/png')) return url;
@@ -226,7 +227,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
     return (
       <div
         id={inputId}
-        className={`rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] overflow-hidden ${
+        className={`uie-signature-field w-full min-w-0 rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] overflow-hidden ${field.uiOverride?.stretch ? 'uie-signature-stretch' : ''} ${
           hasError ? 'border-[var(--uie-danger)]' : 'border-[var(--uie-border-default)]'
         }`}
       >
@@ -322,9 +323,9 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
         </div>
 
         {/* Drawing / Typing / Upload Area */}
-        <div className="p-3 space-y-2.5">
+        <div className="uie-signature-body p-3 space-y-2.5">
           {mode === 'draw' && (
-            <div className="relative rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-strong)] bg-white overflow-hidden">
+            <div className="uie-signature-drawing relative rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-strong)] bg-white overflow-hidden">
               <canvas
                 ref={canvasRef}
                 width={520}
@@ -334,7 +335,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
-                style={{ height: `${canvasHeight}px` }}
+                style={{ height: field.uiOverride?.stretch ? '100%' : `${canvasHeight}px`, minHeight: canvasHeight }}
                 className={`w-full block touch-none ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-crosshair'}`}
               />
               {strokes.length === 0 && !parsed?.dataUrl && (
@@ -440,7 +441,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 ml-auto text-[var(--uie-text-muted)]">
+            <div className="flex flex-wrap items-center gap-1.5 ml-auto text-[var(--uie-text-muted)]">
               {parsed?.dataUrl ? (
                 <Badge tone="success">
                   <span className="inline-flex items-center gap-1">

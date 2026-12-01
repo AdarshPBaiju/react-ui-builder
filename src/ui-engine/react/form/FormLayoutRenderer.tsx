@@ -116,37 +116,20 @@ const AccordionLayoutView: React.FC<{
       {node.panels.map((panel, idx) => {
         const isOpen = openIds.includes(panel.id);
         return (
-          <div
+          <Collapsible
             key={panel.id}
-            className="border border-[var(--uie-border-subtle)] rounded-[var(--uie-radius-md)] bg-[var(--uie-bg-surface)]"
+            title={node.stepperMode ? `${idx + 1}. ${panel.title}` : panel.title}
+            subtitle={panel.subtitle}
+            open={isOpen}
+            appearance={{ ...node.appearance, ...panel.appearance }}
+            onOpenChange={(nextOpen) => {
+              nav.setOpenAccordions(accId, node.allowMultiple
+                ? nextOpen ? [...openIds, panel.id] : openIds.filter((id) => id !== panel.id)
+                : nextOpen ? [panel.id] : []);
+            }}
           >
-            <EngineButton
-              type="button"
-              aria-expanded={isOpen}
-              onClick={() => {
-                if (node.allowMultiple) {
-                  nav.setOpenAccordions(
-                    accId,
-                    isOpen ? openIds.filter((i) => i !== panel.id) : [...openIds, panel.id]
-                  );
-                } else {
-                  nav.setOpenAccordions(accId, isOpen ? [] : [panel.id]);
-                }
-              }}
-              className="w-full flex items-center justify-between px-4 py-3 text-left text-sm font-semibold text-[var(--uie-text-primary)] cursor-pointer hover:bg-[var(--uie-bg-subtle)]"
-            >
-              <span>
-                {node.stepperMode ? `${idx + 1}. ` : ''}
-                {panel.title}
-              </span>
-              <span className="text-xs text-[var(--uie-text-muted)]">{isOpen ? '−' : '+'}</span>
-            </EngineButton>
-            {isOpen && (
-              <div className="p-4 pt-2 border-t border-[var(--uie-border-subtle)]">
-                <FormLayoutList nodes={panel.children} store={store} prefix={prefix} row={row} nav={nav} />
-              </div>
-            )}
-          </div>
+            <FormLayoutList nodes={panel.children} store={store} prefix={prefix} row={row} nav={nav} />
+          </Collapsible>
         );
       })}
     </div>
@@ -420,6 +403,7 @@ export const FormLayoutList: React.FC<{
                   '--uie-grid-cols': node.columns ?? resolved.forms.defaultGridColumns,
                   '--uie-grid-gap': node.gap ?? resolved.forms.defaultGap,
                   '--uie-grid-flow': node.autoFlow ?? 'row',
+                  '--uie-grid-align': node.align ?? 'start',
                 } as React.CSSProperties}
               >
                 <FormLayoutList nodes={node.children} store={store} prefix={prefix} row={row} nav={nav} />
@@ -447,6 +431,8 @@ export const FormLayoutList: React.FC<{
               <Collapsible
                 title={node.title}
                 subtitle={node.subtitle}
+                appearance={node.appearance}
+                collapsible={node.collapsible ?? true}
                 defaultOpen={!node.defaultCollapsed}
                 badge={node.badge ? <Badge tone="primary">{node.badge}</Badge> : undefined}
               >

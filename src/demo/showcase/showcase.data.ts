@@ -322,7 +322,7 @@ export const SHOWCASE_ERP_ORDER_FORM: FormSchema = {
       id: 'sec-temporal-rich',
       title: '3. Advanced Temporal Pickers, RichText & Webcam Avatar',
       children: [
-        { kind: 'field', name: 'scheduledAt', type: 'datetime', label: 'Dispatch Slot (Custom H/M + Modes)', colSpan: 4, temporalConfig: { allowTimeModeSwitch: true, enableSmartParse: true } },
+        { kind: 'field', name: 'scheduledAt', type: 'datetime', label: 'Dispatch Slot', colSpan: 4, temporalConfig: { timeUiMode: 'column-drum', allowedTimeUiModes: ['column-drum'], allowTimeModeSwitch: false, enableSmartParse: true } },
         { kind: 'field', name: 'reviewWindow', type: 'date-range', label: 'Inspection Window', colSpan: 4 },
         { kind: 'field', name: 'nightShift', type: 'time-range', label: 'Receiving Shift (Overnight)', colSpan: 4, temporalConfig: { preserveDurationOnStartChange: true, allowOvernightShift: true } },
         { kind: 'field', name: 'notesHtml', type: 'richtext', label: 'Procurement Notes (RichText + XSS Guard)', colSpan: 7, richTextConfig: { outputFormat: 'html', minHeightPx: 140 } },
@@ -367,12 +367,25 @@ export const SHOWCASE_ERP_ORDER_FORM: FormSchema = {
         { kind: 'field', name: 'contactPhone', type: 'phone', label: 'Vendor Escalation Phone', colSpan: 4 },
         { kind: 'field', name: 'accentColor', type: 'color', label: 'Label Color Token (APCA/OKLCH)', colSpan: 4 },
         { kind: 'field', name: 'otpCode', type: 'otp', label: 'Approval PIN', colSpan: 4, otpConfig: { length: 6 } },
-        { kind: 'field', name: 'brandGradient', type: 'color-gradient', label: 'Portal Header Gradient Designer', colSpan: 6 },
-        { kind: 'field', name: 'complianceDocs', type: 'file', label: 'Compliance Pack (Magic-Byte + Queue)', colSpan: 6, fileConfig: { multiple: true, verifyMagicBytes: true, accept: ['.pdf', '.png', '.csv', '.xlsx'] } },
-        { kind: 'field', name: 'tags', type: 'tags', label: 'Audit Tags', colSpan: 6 },
-        { kind: 'field', name: 'formulaExpr', type: 'code', label: 'Pricing Rule Snippet', colSpan: 6 },
-        { kind: 'field', name: 'signOff', type: 'signature', label: 'Controller Sign-Off (Calligraphic Ink + SVG)', colSpan: 6, signatureConfig: { requireAttestationName: true, showTimestamp: true } },
-        { kind: 'field', name: 'inspectionMap', type: 'image-marker', label: 'Asset Inspection Marker', colSpan: 6, imageMarkerConfig: { presetImages: [{ id: 'pallet', label: 'Cold-Chain Unit', imageUrl: 'https://placehold.co/480x240/e2e8f0/1e293b?text=Cold-Chain+Inspection+Diagram' }] } },
+        {
+          kind: 'grid', columns: 12, colSpan: 12, align: 'stretch',
+          children: [
+            {
+              kind: 'grid', columns: 12, colSpan: 6,
+              children: [
+                { kind: 'field', name: 'brandGradient', type: 'color-gradient', label: 'Portal Header Gradient Designer', colSpan: 12 },
+                { kind: 'field', name: 'tags', type: 'tags', label: 'Audit Tags', colSpan: 12 },
+              ],
+            },
+            { kind: 'field', name: 'complianceDocs', type: 'file', label: 'Compliance Pack (Magic-Byte + Queue)', colSpan: 6,
+              uiOverride: { stretch: true }, fileConfig: { multiple: true, verifyMagicBytes: true, accept: ['.pdf', '.png', '.csv', '.xlsx'] } },
+          ],
+        },
+        { kind: 'field', name: 'formulaExpr', type: 'code', label: 'Pricing Rule Snippet', colSpan: 12 },
+        { kind: 'grid', columns: 12, colSpan: 12, align: 'stretch', children: [
+          { kind: 'field', name: 'signOff', type: 'signature', label: 'Controller Sign-Off (Calligraphic Ink + SVG)', colSpan: 6, uiOverride: { stretch: true }, signatureConfig: { requireAttestationName: true, showTimestamp: true } },
+                  { kind: 'field', name: 'inspectionMap', type: 'image-marker', label: 'Asset Inspection Marker', colSpan: 6, uiOverride: { stretch: true }, imageMarkerConfig: { allowedShapes: ['pin', 'circle', 'box', 'arrow', 'freehand'], toolLabels: { pin: 'Issue', circle: 'Region', box: 'Damage area', arrow: 'Direction', freehand: 'Contour' }, severityOptions: [{ value: 'blocker', label: 'Blocker', color: '#dc2626' }, { value: 'review', label: 'Needs review', color: '#d97706' }, { value: 'note', label: 'Note', color: '#0284c7' }], statusOptions: [{ value: 'open', label: 'Open' }, { value: 'verified', label: 'Verified' }], categories: ['Packaging', 'Seal', 'Temperature'], maxMarkers: 50, maxUploadBytes: 5242880, imageChangePolicy: 'clear', presetImages: [{ id: 'pallet', label: 'Cold-Chain Unit', imageUrl: 'https://placehold.co/480x240/e2e8f0/1e293b?text=Cold-Chain+Inspection+Diagram' }] } },
+        ] },
       ],
     },
   ],

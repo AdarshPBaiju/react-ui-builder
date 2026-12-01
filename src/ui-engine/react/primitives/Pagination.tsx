@@ -162,8 +162,8 @@ export const Pagination: React.FC<PaginationProps> = ({
   const tokens = buildPaginationWindow(page, totalPages, cfg.siblingCount, 1);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs">
-      <div className="flex items-center gap-3 text-[var(--uie-text-secondary)]">
+    <div className="uie-pagination flex flex-wrap items-center justify-between gap-3 py-2 text-xs min-w-0" style={{ containerType: 'inline-size', containerName: 'pagination' }}>
+      <div className="flex flex-wrap items-center gap-3 text-[var(--uie-text-secondary)]">
         {cfg.showTotalCount && (
           <span>
             {t('pagination.showing', {
@@ -188,7 +188,7 @@ export const Pagination: React.FC<PaginationProps> = ({
         )}
       </div>
 
-      <nav aria-label="Pagination" className="flex items-center gap-1">
+      <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1 max-w-full">
         <IconButton
           ariaLabel={t('pagination.firstPage')}
           size="xs"
@@ -208,6 +208,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           icon={<ChevronLeft className="w-3.5 h-3.5" />}
         />
 
+        <span className="uie-pagination-pages inline-flex items-center gap-1">
         {tokens.map((tok, idx) =>
           typeof tok === 'number' ? (
             <Button
@@ -227,6 +228,8 @@ export const Pagination: React.FC<PaginationProps> = ({
             </span>
           )
         )}
+        </span>
+        <span className="uie-pagination-counter px-2 font-mono tabular-nums" aria-live="polite">{page} / {totalPages}</span>
 
         <IconButton
           ariaLabel={t('pagination.nextPage')}

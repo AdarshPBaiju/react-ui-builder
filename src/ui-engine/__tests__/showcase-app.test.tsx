@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../App';
 import { ShowcaseAppPage } from '../../demo/showcase/ShowcaseAppPage';
 
@@ -92,5 +92,33 @@ describe('Vanguard ERP 360 Showcase App', () => {
     expect(screen.getByText(/OKLCH 12-Step Perceptual Scale Generator/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /EXE \(invoice\.pdf\)/i }));
     expect(screen.getByText(/BLOCKED EXECUTABLE/i)).toBeInTheDocument();
-  });
+  }, 60_000); // Exercises ten complete application workflows under shared CI resources.
+});
+
+it('updates Maintenance Override after the hold guard and allows switching it off', async () => {
+  render(<ShowcaseAppPage />);
+  fireEvent.click(screen.getAllByRole('button', { name: /Forms, Ink, Webcam & 409/i })[0]);
+  const toggle = screen.getByRole('switch', { name: /Hold-to-Activate Maintenance Override/ });
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  vi.useFakeTimers();
+  try {
+    fireEvent.pointerDown(toggle);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    fireEvent.pointerUp(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.pointerDown(toggle);
+    await act(async () => { vi.advanceTimersByTime(720); });
+    fireEvent.pointerUp(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Maintenance Override enabled')).toBeInTheDocument();
+    fireEvent.click(toggle); // Browser click emitted by releasing the completed hold.
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.pointerDown(toggle);
+    fireEvent.pointerUp(toggle);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('Maintenance Override disabled')).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

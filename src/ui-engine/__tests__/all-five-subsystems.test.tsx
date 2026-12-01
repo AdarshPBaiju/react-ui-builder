@@ -245,7 +245,7 @@ describe('All 5 Enterprise UI-Engine Subsystems Verification', () => {
     expect(screen.getByRole('button', { name: 'Afternoon' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Drum' }));
-    expect(screen.getByText('Exact min (0–59)')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^:\d{2}$/ })).toHaveLength(60);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Dial' }));
     expect(screen.getByRole('button', { name: 'Reset clock to 09:00' })).toBeInTheDocument();

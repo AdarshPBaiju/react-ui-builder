@@ -237,7 +237,7 @@ describe('Pagination Sync, URL/State Modes, Animated Overlays, Missed Fields & C
     expect(circleBtn.style.height).toBe('');
 
     // Edit label updates observation
-    const titleInput = screen.getByLabelText('Observation title');
+    const titleInput = screen.getByLabelText('Annotation title');
     fireEvent.change(titleInput, { target: { value: 'Apical Opacity' } });
 
     // Custom Draw tool commits freehand contour SVG path + marker

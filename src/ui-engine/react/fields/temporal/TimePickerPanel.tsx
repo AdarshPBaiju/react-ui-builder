@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, RotateCcw } from 'lucide-react';
 import {
   fromMinutesOfDay,
@@ -18,12 +18,14 @@ export interface TimePickerPanelProps {
   onChange: (nextTime24: string) => void;
   timeFormat?: '12h' | '24h';
   uiMode?: TimeUiMode;
+  allowedModes?: TimeUiMode[];
   allowModeSwitch?: boolean;
   minuteStep?: 1 | 5 | 10 | 15 | 30 | 60;
   quickPresets?: string[];
   nudgeMinutes?: number[];
   slots?: TimeSlotMeta[];
   enableSmartParse?: boolean;
+  autoCloseOnComplete?: boolean;
   onDone?: () => void;
 }
 
@@ -44,22 +46,36 @@ const PERIOD_LABELS: Array<{ id: DayPeriodBucket; label: string }> = [
   { id: 'night', label: 'Night' },
 ];
 
+/** Display formatting only; stored time values remain in 24-hour format. */
+export function formatPickerTime(value: string, format: '12h' | '24h' = '24h'): string {
+  const parts = toParts(value);
+  if (format === '24h') return to24String(parts);
+  return `${parts.hours % 12 || 12}:${String(parts.minutes).padStart(2, '0')} ${parts.hours >= 12 ? 'PM' : 'AM'}`;
+}
+
 export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
   value,
   onChange,
   timeFormat = '24h',
   uiMode: initialMode = 'hybrid-stepper',
   allowModeSwitch = true,
+  allowedModes,
   minuteStep = 15,
   quickPresets = ['now', '09:00', '12:00', '14:00', '17:00', 'eod'],
   nudgeMinutes = [-15, 15, 30, 60],
   slots: customSlots,
   enableSmartParse = true,
   onDone,
+  autoCloseOnComplete = true,
 }) => {
-  const [mode, setMode] = useState<TimeUiMode>(initialMode);
+  const allModes: TimeUiMode[] = ['hybrid-stepper', 'slot-grid', 'column-drum', 'radial-dial'];
+  const validModes = [...new Set((allowedModes ?? allModes).filter((mode) => allModes.includes(mode)))];
+  const availableModes = validModes.length ? validModes : [initialMode];
+  const preferredMode = availableModes.includes(initialMode) ? initialMode : availableModes[0];
+  const [selectedMode, setMode] = useState<TimeUiMode>(preferredMode);
+  const mode = allowModeSwitch && availableModes.includes(selectedMode) ? selectedMode : preferredMode;
+  useEffect(() => { setMode(initialMode); }, [initialMode]);
   const [activePeriod, setActivePeriod] = useState<DayPeriodBucket>('morning');
-  const [exactMinutesDrum, setExactMinutesDrum] = useState(false);
   const [smartDraft, setSmartDraft] = useState('');
   const [radialStep, setRadialStep] = useState<'hour' | 'minute'>('hour');
 
@@ -72,12 +88,6 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
     ? Array.from({ length: 12 }, (_, i) => i + 1)
     : Array.from({ length: 24 }, (_, i) => i);
   const allMinutes = Array.from({ length: 60 }, (_, i) => i);
-  const steppedMinutes =
-    exactMinutesDrum || minuteStep === 1
-      ? allMinutes
-      : Array.from({ length: Math.ceil(60 / minuteStep) }, (_, i) => i * minuteStep).filter(
-          (m) => m < 60
-        );
 
   const generatedSlots = useMemo<Array<TimeSlotMeta & { period: DayPeriodBucket }>>(() => {
     if (customSlots && customSlots.length > 0) {
@@ -102,17 +112,24 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
     }));
   }, [customSlots, minuteStep, is12h]);
 
-  const commitParts = (next: TimeParts) => {
+  const selectedParts = useRef(new Set<'hour' | 'minute'>());
+  useEffect(() => { selectedParts.current.clear(); }, [mode]);
+  const commitParts = (next: TimeParts, part?: 'hour' | 'minute' | 'complete') => {
     onChange(to24String(next));
+    if (part && part !== 'complete') selectedParts.current.add(part);
+    if (autoCloseOnComplete && (part === 'complete' || selectedParts.current.size === 2)) {
+      selectedParts.current.clear();
+      onDone?.();
+    }
   };
 
   const setHourChoice = (chosen: number) => {
     if (!is12h) {
-      commitParts({ ...parsed, hours: chosen });
+      commitParts({ ...parsed, hours: chosen }, 'hour');
       return;
     }
     const h24 = isPm ? (chosen === 12 ? 12 : chosen + 12) : chosen === 12 ? 0 : chosen;
-    commitParts({ ...parsed, hours: h24 });
+    commitParts({ ...parsed, hours: h24 }, 'hour');
   };
 
   const toggleAmPm = (nextPm: boolean) => {
@@ -132,12 +149,12 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
   );
 
   return (
-    <div className="space-y-2.5 text-xs tabular-nums" role="group" aria-label="Custom time selector">
+    <div className="uie-time-picker space-y-3 text-xs tabular-nums" role="group" aria-label="Custom time selector">
       {/* Header row */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-[var(--uie-text-secondary)] inline-flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5 text-[var(--uie-accent-primary)]" />
-          <span>Choose Time ({to24String(parsed)})</span>
+          <span>Choose time ({formatPickerTime(value, timeFormat)})</span>
         </span>
         <div className="flex items-center gap-1">
           {is12h && (
@@ -169,7 +186,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
           <EngineButton
             onClick={() => {
               const now = new Date();
-              commitParts({ hours: now.getHours(), minutes: now.getMinutes(), seconds: 0 });
+              commitParts({ hours: now.getHours(), minutes: now.getMinutes(), seconds: 0 }, 'complete');
             }}
             className="px-2 py-0.5 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] hover:bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold text-[11px]"
           >
@@ -187,11 +204,12 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
       </div>
 
       {/* Mode Switcher */}
-      {allowModeSwitch && (
+      {allowModeSwitch && availableModes.length > 1 && (
         <div
           role="tablist"
           aria-label="Time picker view mode"
-          className="grid grid-cols-4 gap-1 p-0.5 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)]"
+          style={{ gridTemplateColumns: `repeat(${availableModes.length}, minmax(0, 1fr))` }}
+          className="grid gap-1 p-0.5 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)]"
         >
           {(
             [
@@ -200,7 +218,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
               ['column-drum', 'Drum'],
               ['radial-dial', 'Dial'],
             ] as Array<[TimeUiMode, string]>
-          ).map(([id, label]) => (
+          ).filter(([id]) => availableModes.includes(id)).map(([id, label]) => (
             <EngineButton
               key={id}
               role="tab"
@@ -231,7 +249,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Enter' && smartPreview) {
                 e.preventDefault();
-                commitParts(smartPreview);
+                commitParts(smartPreview, 'complete');
                 setSmartDraft('');
               }
             }}
@@ -241,7 +259,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
             <EngineButton
               aria-label={`Apply parsed time ${to24String(smartPreview)}`}
               onClick={() => {
-                commitParts(smartPreview);
+                commitParts(smartPreview, 'complete');
                 setSmartDraft('');
               }}
               className="px-2 h-7 rounded-[var(--uie-radius-sm)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-mono text-[10px] font-bold shrink-0"
@@ -255,7 +273,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
       {/* MODE 1: Hybrid Stepper (full 24h / 00..59 custom grids + quick presets + nudges) */}
       {mode === 'hybrid-stepper' && (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="uie-time-grid grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--uie-text-muted)]">
                 Hour
@@ -304,7 +322,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
                       key={m}
                       aria-label={`Minute ${pad2(m)}`}
                       aria-selected={active}
-                      onClick={() => commitParts({ ...parsed, minutes: m })}
+                      onClick={() => commitParts({ ...parsed, minutes: m }, 'minute')}
                       className={`py-1 rounded font-mono text-[11px] transition-colors ${
                         active
                           ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] font-bold shadow-xs'
@@ -340,14 +358,14 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
                 return (
                   <EngineButton
                     key={preset}
-                    onClick={() => commitParts(resolvedPreset)}
+                    onClick={() => commitParts(resolvedPreset, 'complete')}
                     className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold ${
                       val24 === to24String(parsed)
                         ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
                         : 'bg-[var(--uie-bg-subtle)] hover:bg-[var(--uie-accent-soft)] text-[var(--uie-text-secondary)]'
                     }`}
                   >
-                    {preset.toUpperCase()}
+                    {['now', 'eod'].includes(preset.toLowerCase()) ? preset.toUpperCase() : formatPickerTime(val24, timeFormat)}
                   </EngineButton>
                 );
               })}
@@ -389,7 +407,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
                     key={slot.time}
                     disabled={disabledSlot}
                     title={slot.reason}
-                    onClick={() => onChange(slot.time)}
+                    onClick={() => commitParts(toParts(slot.time), 'complete')}
                     className={`py-1.5 px-2 rounded-[var(--uie-radius-sm)] border font-mono text-[11px] transition-colors ${
                       selected
                         ? 'bg-[var(--uie-accent-primary)] border-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] font-bold'
@@ -408,17 +426,11 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
 
       {/* MODE 3: Synchronized Column Drum */}
       {mode === 'column-drum' && (
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[10px] text-[var(--uie-text-muted)]">
-            <span>Snap columns</span>
-            <EngineButton
-              onClick={() => setExactMinutesDrum((p) => !p)}
-              className="text-[10px] font-semibold text-[var(--uie-accent-primary)] hover:underline"
-            >
-              {exactMinutesDrum ? `Use ${minuteStep}m step` : 'Exact min (0–59)'}
-            </EngineButton>
+        <div className="uie-time-drum space-y-1.5">
+          <div className="grid grid-cols-2 gap-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--uie-text-muted)]">
+            <span>Hour</span><span>Minute</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="uie-time-grid grid grid-cols-2 gap-2">
             <div
               data-uie-scrollbar="micro"
               className="max-h-36 overflow-y-auto snap-y snap-mandatory rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] divide-y divide-[var(--uie-border-subtle)]/50"
@@ -444,12 +456,12 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
               data-uie-scrollbar="micro"
               className="max-h-36 overflow-y-auto snap-y snap-mandatory rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] divide-y divide-[var(--uie-border-subtle)]/50"
             >
-              {steppedMinutes.map((m) => {
+              {allMinutes.map((m) => {
                 const active = m === parsed.minutes;
                 return (
                   <EngineButton
                     key={m}
-                    onClick={() => commitParts({ ...parsed, minutes: m })}
+                    onClick={() => commitParts({ ...parsed, minutes: m }, 'minute')}
                     className={`w-full py-1.5 snap-center font-mono text-xs ${
                       active
                         ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-bold'
@@ -523,7 +535,7 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
                       setHourChoice(num);
                       setRadialStep('minute');
                     } else {
-                      commitParts({ ...parsed, minutes: val });
+                      commitParts({ ...parsed, minutes: val }, 'minute');
                     }
                   }}
                   className={`absolute w-7 h-7 rounded-full font-mono text-[11px] flex items-center justify-center transition-colors ${

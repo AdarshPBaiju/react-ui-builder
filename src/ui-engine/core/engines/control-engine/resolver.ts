@@ -138,9 +138,9 @@ export function compileResolvedCssVars(
     '--uie-transition-duration': MOTION_MS[slice.tokens.motion],
     '--uie-skel-speed': `${slice.loading.shimmerSpeedMs}ms`,
     '--uie-skel-crossfade': `${slice.loading.crossfadeMs}ms`,
-    '--uie-scroll-size': `${slice.scroll?.thinWidthPx ?? 6}px`,
-    '--uie-scroll-size-micro': `${slice.scroll?.microWidthPx ?? 4}px`,
-    '--uie-scroll-size-comfortable': `${slice.scroll?.comfortableWidthPx ?? 9}px`,
+    '--uie-scroll-size': `${slice.scroll?.thinWidthPx ?? 3}px`,
+    '--uie-scroll-size-micro': `${slice.scroll?.microWidthPx ?? 2}px`,
+    '--uie-scroll-size-comfortable': `${slice.scroll?.comfortableWidthPx ?? 5}px`,
     '--uie-scroll-radius': `${slice.scroll?.thumbRadiusPx ?? 9999}px`,
   };
 }

@@ -16,7 +16,7 @@ export const MODULE_META: Record<
     desc: 'Clinical Operations, Wards & OPD',
     brandHex: '#047857',
     accentHex: '#0d9488',
-    sidebarGradient: 'linear-gradient(180deg, #045B4D 0%, #023E34 100%)',
+    sidebarGradient: 'linear-gradient(180deg, #007d69 0%, #007d69 100%)',
     defaultRoute: 'hc-dashboard',
   },
   accounting: {

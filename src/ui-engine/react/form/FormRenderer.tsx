@@ -25,6 +25,8 @@ export interface FormRendererProps {
   onValuesChange?: (values: Record<string, unknown>) => void;
   onOpenRowEditor?: (repeater: RepeaterLayoutNode, rowId: string) => void;
   slots?: Record<string, React.ReactNode>;
+  footerClassName?: string;
+  footerStyle?: React.CSSProperties;
 }
 
 export const FormRenderer: React.FC<FormRendererProps> = ({
@@ -34,6 +36,8 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
   onValuesChange,
   onOpenRowEditor,
   slots,
+  footerClassName = '',
+  footerStyle,
 }) => {
   const { adapters } = useEngine();
   const { resolved } = useUIControl();
@@ -148,9 +152,31 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
   };
 
   const actionPos = resolved.forms.actionBarPosition;
+
+  // A padded scrollport otherwise leaves a gap beneath a sticky footer.
+  useEffect(() => {
+    const form = formRootRef.current;
+    if (!form) return;
+    let scrollport: HTMLElement | null = form.parentElement;
+    while (scrollport && !/(auto|scroll)/.test(getComputedStyle(scrollport).overflowY)) {
+      scrollport = scrollport.parentElement;
+    }
+    const updateInset = () => {
+      const inset = scrollport ? parseFloat(getComputedStyle(scrollport).paddingBottom) || 0 : 0;
+      form.style.setProperty('--uie-form-footer-inset', `${inset}px`);
+    };
+    updateInset();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateInset);
+    if (scrollport) observer?.observe(scrollport);
+    window.addEventListener('resize', updateInset);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateInset);
+    };
+  }, [actionPos]);
   const actionButtons = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-1.5">
+    <div className="uie-form-actions flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-1.5">
         {schema.showUndoRedo !== false && (
           <>
             <Button
@@ -261,17 +287,14 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
         </div>
 
         {actionPos !== 'top-right' && (
-          <div
-            className={`pt-3 border-t border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] ${
-              actionPos === 'bottom-sticky'
-                ? 'sticky bottom-0 py-3 z-20'
-                : actionPos === 'bottom-floating-pill'
-                  ? 'sticky bottom-3 z-20 px-4 py-2.5 rounded-full border shadow-[var(--uie-shadow-lg)]'
-                  : ''
-            }`}
+          <footer
+            aria-label="Form actions"
+            data-placement={actionPos}
+            className={`uie-form-footer ${footerClassName}`}
+            style={footerStyle}
           >
             {actionButtons}
-          </div>
+          </footer>
         )}
       </form>
     </FormStoreProvider>

@@ -1,9 +1,10 @@
 @layer ui-engine {
   /* 1. Theme-synchronized scrollbar design tokens */
+  :root,
   [data-uie-root] {
-    --uie-scroll-size: 6px;
-    --uie-scroll-size-micro: 4px;
-    --uie-scroll-size-comfortable: 9px;
+    --uie-scroll-size: 3px;
+    --uie-scroll-size-micro: 2px;
+    --uie-scroll-size-comfortable: 5px;
     --uie-scroll-radius: 9999px;
     --uie-scroll-track: transparent;
     --uie-scroll-thumb: color-mix(in oklch, var(--uie-text-primary, #0f172a) 22%, transparent);
@@ -28,83 +29,85 @@
     --uie-scroll-thumb-active: rgba(255, 255, 255, 0.65);
   }
 
-  /* 2. Global thin-by-default on fine-pointer desktops (preserves native mobile touch scrollbars) */
-  @media (pointer: fine) {
+  /* 2. One scrollbar treatment for page content and portaled components. */
+  @media all {
     /* Firefox & non-webkit engines (kept strictly separated from ::-webkit-scrollbar for Chromium 121+) */
     @supports not selector(::-webkit-scrollbar) {
       [data-uie-root],
-      [data-uie-root] * {
+      :where(html) * {
         scrollbar-width: thin;
         scrollbar-color: var(--uie-scroll-thumb) var(--uie-scroll-track);
       }
 
-      [data-uie-root] [data-uie-scrollbar="none"] {
+      :where(html) [data-uie-scrollbar="none"] {
         scrollbar-width: none;
       }
     }
 
     /* Chromium, Edge, Safari: pill-radius + hover contrast control */
-    [data-uie-root]::-webkit-scrollbar,
-    [data-uie-root] *::-webkit-scrollbar {
+    html::-webkit-scrollbar,
+    :where(html) *::-webkit-scrollbar {
       width: var(--uie-scroll-size);
       height: var(--uie-scroll-size);
     }
 
-    [data-uie-root]::-webkit-scrollbar-track,
-    [data-uie-root] *::-webkit-scrollbar-track {
+    html::-webkit-scrollbar-track,
+    :where(html) *::-webkit-scrollbar-track {
       background: var(--uie-scroll-track);
     }
 
-    [data-uie-root]::-webkit-scrollbar-thumb,
-    [data-uie-root] *::-webkit-scrollbar-thumb {
+    html::-webkit-scrollbar-thumb,
+    :where(html) *::-webkit-scrollbar-thumb {
       background-color: var(--uie-scroll-thumb);
       border-radius: var(--uie-scroll-radius);
       border: 1px solid transparent;
       background-clip: content-box;
     }
 
-    [data-uie-root]::-webkit-scrollbar-thumb:hover,
-    [data-uie-root] *::-webkit-scrollbar-thumb:hover {
+    html::-webkit-scrollbar-thumb:hover,
+    :where(html) *::-webkit-scrollbar-thumb:hover {
       background-color: var(--uie-scroll-thumb-hover);
       border-width: 0;
     }
 
-    [data-uie-root]::-webkit-scrollbar-thumb:active,
-    [data-uie-root] *::-webkit-scrollbar-thumb:active {
+    html::-webkit-scrollbar-thumb:active,
+    :where(html) *::-webkit-scrollbar-thumb:active {
       background-color: var(--uie-scroll-thumb-active);
       border-width: 0;
     }
 
-    [data-uie-root]::-webkit-scrollbar-corner,
-    [data-uie-root] *::-webkit-scrollbar-corner {
+    html::-webkit-scrollbar-corner,
+    :where(html) *::-webkit-scrollbar-corner {
       background: transparent;
     }
 
+    html *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+
     /* Preset overrides */
-    [data-uie-root] [data-uie-scrollbar="micro"]::-webkit-scrollbar {
+    :where(html) [data-uie-scrollbar="micro"]::-webkit-scrollbar {
       width: var(--uie-scroll-size-micro);
       height: var(--uie-scroll-size-micro);
     }
 
-    [data-uie-root] [data-uie-scrollbar="comfortable"]::-webkit-scrollbar {
+    :where(html) [data-uie-scrollbar="comfortable"]::-webkit-scrollbar {
       width: var(--uie-scroll-size-comfortable);
       height: var(--uie-scroll-size-comfortable);
     }
 
-    [data-uie-root] [data-uie-scrollbar="comfortable"]::-webkit-scrollbar-track {
+    :where(html) [data-uie-scrollbar="comfortable"]::-webkit-scrollbar-track {
       background: color-mix(in oklch, var(--uie-border-default, #94a3b8) 18%, transparent);
     }
 
-    [data-uie-root] [data-uie-scrollbar="auto-hide"]::-webkit-scrollbar-thumb {
+    :where(html) [data-uie-scrollbar="auto-hide"]::-webkit-scrollbar-thumb {
       background-color: transparent;
     }
 
-    [data-uie-root] [data-uie-scrollbar="auto-hide"]:hover::-webkit-scrollbar-thumb,
-    [data-uie-root] [data-uie-scrollbar="auto-hide"]:focus-within::-webkit-scrollbar-thumb {
+    :where(html) [data-uie-scrollbar="auto-hide"]:hover::-webkit-scrollbar-thumb,
+    :where(html) [data-uie-scrollbar="auto-hide"]:focus-within::-webkit-scrollbar-thumb {
       background-color: var(--uie-scroll-thumb);
     }
 
-    [data-uie-root] [data-uie-scrollbar="none"]::-webkit-scrollbar {
+    :where(html) [data-uie-scrollbar="none"]::-webkit-scrollbar {
       display: none;
       width: 0;
       height: 0;

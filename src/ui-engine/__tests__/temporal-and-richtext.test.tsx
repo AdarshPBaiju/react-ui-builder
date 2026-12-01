@@ -139,6 +139,7 @@ describe('Temporal Custom Time, Auto-Jump, Validation, Date-Range Markings & Ric
     fireEvent.click(screen.getByRole('button', { name: 'Open calendar popover' }));
     const dialog = screen.getByRole('dialog', { name: 'Date picker calendar' });
     expect(dialog).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Time \(/ }));
     expect(screen.getByRole('listbox', { name: 'Select hour' })).toBeInTheDocument();
     expect(screen.getByRole('listbox', { name: 'Select minute' })).toBeInTheDocument();
 

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertOctagon, Eraser, GitMerge, ShieldCheck, Sliders } from 'lucide-react';
 import { FormStore } from '../../../ui-engine/core/engines/form-engine/form-store';
-import type { FormSchema } from '../../../ui-engine/core/schemas/form.schema';
+import type { AvatarAppearance, FormSchema } from '../../../ui-engine/core/schemas/form.schema';
 import type { AvatarShape } from '../../../ui-engine/core/engines/media-engine/avatar-processor';
 import { FormRenderer } from '../../../ui-engine/react/form/FormRenderer';
 import { ConflictMergeModal } from '../../../ui-engine/react/form/ConflictMergeModal';
@@ -11,6 +11,7 @@ import { WebcamAvatarField } from '../../../ui-engine/react/fields/WebcamAvatarF
 import { useUIControl } from '../../../ui-engine/react/providers/UIControlProvider';
 import { Badge } from '../../../ui-engine/react/primitives/BadgeAvatar';
 import { Button, EngineButton } from '../../../ui-engine/react/primitives/Button';
+import { StyledSelect } from '../../../ui-engine/react/primitives/StyledSelect';
 import { Card } from '../../../ui-engine/react/primitives/SurfacePrimitives';
 import { useToast } from '../../../ui-engine/react/overlays/ToastCenter';
 import { SHOWCASE_ERP_ORDER_FORM } from '../showcase.data';
@@ -77,6 +78,7 @@ export const ShowcaseFormsView: React.FC = () => {
   const store = useMemo(() => new FormStore(SHOWCASE_ERP_ORDER_FORM), []);
   const galleryStore = useMemo(() => new FormStore(CUSTOM_INPUT_GALLERY_SCHEMA), []);
   const [conflictOpen, setConflictOpen] = useState(false);
+  const [maintenanceOverride, setMaintenanceOverride] = useState(false);
 
   // SwitchGroup Master / Child Feature Flags state
   const [masterAlerts, setMasterAlerts] = useState(true);
@@ -88,6 +90,8 @@ export const ShowcaseFormsView: React.FC = () => {
 
   // Standalone Webcam Avatar shape demo (Circle vs Square vs Rounded)
   const [avatarShape, setAvatarShape] = useState<AvatarShape>('circle');
+  const [avatarLayout, setAvatarLayout] = useState<NonNullable<AvatarAppearance['layout']>>('inline');
+  const [avatarSurface, setAvatarSurface] = useState<NonNullable<AvatarAppearance['surface']>>('subtle');
   const [standaloneAvatar, setStandaloneAvatar] = useState<unknown>(null);
 
   const simulate422Validation = () => {
@@ -308,7 +312,18 @@ export const ShowcaseFormsView: React.FC = () => {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1"><span className="text-xs text-[var(--uie-text-muted)]">Layout</span>
+                <StyledSelect ariaLabel="Avatar layout" value={avatarLayout} onChange={(value) => setAvatarLayout(value as NonNullable<AvatarAppearance['layout']>)}
+                  options={['inline', 'stacked', 'centered'].map((value) => ({ value, label: value }))} />
+              </div>
+              <div className="space-y-1"><span className="text-xs text-[var(--uie-text-muted)]">Surface</span>
+                <StyledSelect ariaLabel="Avatar surface" value={avatarSurface} onChange={(value) => setAvatarSurface(value as NonNullable<AvatarAppearance['surface']>)}
+                  options={['bordered', 'subtle', 'elevated', 'dashed', 'minimal'].map((value) => ({ value, label: value }))} />
+              </div>
+            </div>
             <WebcamAvatarField
+              appearance={{ layout: avatarLayout, surface: avatarSurface, previewSizePx: 96, buttonSize: 'sm', title: 'Profile photo', description: 'Take a photo or upload an image, then crop it to fit.' }}
               shape={avatarShape}
               targetMaxKb={60}
               sizePx={256}
@@ -330,9 +345,13 @@ export const ShowcaseFormsView: React.FC = () => {
               intent="danger"
               label="Hold-to-Activate Maintenance Override (700ms Guard)"
               description="Requires press-and-hold confirmation before flipping."
-              checked={false}
+              checked={maintenanceOverride}
               safetyGuard={{ mode: 'hold', direction: 'on', holdMs: 700 }}
-              onChange={() => pushToast({ tone: 'warning', title: 'Maintenance Override toggled!' })}
+              onChange={(next) => {
+                const enabled = Boolean(next);
+                setMaintenanceOverride(enabled);
+                pushToast({ tone: enabled ? 'warning' : 'info', title: `Maintenance Override ${enabled ? 'enabled' : 'disabled'}` });
+              }}
             />
           </div>
         </Card>

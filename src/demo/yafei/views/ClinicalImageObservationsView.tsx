@@ -1,13 +1,13 @@
+import { CLINICAL_IMAGE_TEMPLATES } from '../image-templates';
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Edit3, Plus, Scan, ShieldAlert, Trash2 } from 'lucide-react';
 import {
-  CLINICAL_IMAGE_TEMPLATES,
   MARKER_SEVERITY_META,
   type ImageAnnotationMarker,
   type ImageMarkerShape,
   type ImageMarkerValue,
   type MarkerSeverity,
-  type ObservationStatus,
+  type AnnotationStatus,
 } from '../../../ui-engine/core/engines/annotation-engine/image-markers';
 import type { FieldNode } from '../../../ui-engine/core/schemas/form.schema';
 import { Badge } from '../../../ui-engine/react/primitives/BadgeAvatar';
@@ -71,7 +71,7 @@ const INITIAL_MARKERS: ImageAnnotationMarker[] = [
     widthPct: 14,
     heightPct: 14,
     label: 'Left Basilar Haze',
-    anatomicalSite: 'Left Lower Lobe',
+    category: 'Left Lower Lobe',
     severity: 'warning',
     status: 'active',
     notes: 'Mild patchy opacity noted along costophrenic angle; correlate with SpO2 and CBC.',
@@ -84,7 +84,7 @@ const INITIAL_MARKERS: ImageAnnotationMarker[] = [
     y: 44,
     shape: 'pin',
     label: 'Right Hilum Prominence',
-    anatomicalSite: 'Right Perihilar Region',
+    category: 'Right Perihilar Region',
     severity: 'info',
     status: 'monitoring',
     notes: 'Stable perihilar vascular markings compared to prior study.',
@@ -96,9 +96,9 @@ const INITIAL_MARKERS: ImageAnnotationMarker[] = [
 interface DraftObservation {
   id: string | null;
   label: string;
-  anatomicalSite: string;
+  category: string;
   severity: MarkerSeverity;
-  status: ObservationStatus;
+  status: AnnotationStatus;
   shape: ImageMarkerShape;
   x: number;
   y: number;
@@ -108,7 +108,7 @@ interface DraftObservation {
 const EMPTY_DRAFT: DraftObservation = {
   id: null,
   label: '',
-  anatomicalSite: '',
+  category: '',
   severity: 'warning',
   status: 'active',
   shape: 'pin',
@@ -117,7 +117,7 @@ const EMPTY_DRAFT: DraftObservation = {
   notes: '',
 };
 
-const STATUS_BADGE: Record<ObservationStatus, { label: string; tone: 'danger' | 'warning' | 'success' }> = {
+const STATUS_BADGE: Record<AnnotationStatus, { label: string; tone: 'danger' | 'warning' | 'success' }> = {
   active: { label: 'Active', tone: 'danger' },
   monitoring: { label: 'Monitoring', tone: 'warning' },
   resolved: { label: 'Resolved', tone: 'success' },
@@ -171,7 +171,7 @@ export const ClinicalImageObservationsView: React.FC<{
     setDraft({
       id: marker.id,
       label: marker.label,
-      anatomicalSite: marker.anatomicalSite ?? '',
+      category: marker.category ?? '',
       severity: marker.severity,
       status: marker.status,
       shape: marker.shape,
@@ -195,7 +195,7 @@ export const ClinicalImageObservationsView: React.FC<{
             ? {
                 ...m,
                 label: draft.label.trim(),
-                anatomicalSite: draft.anatomicalSite.trim(),
+                category: draft.category.trim(),
                 severity: draft.severity,
                 status: draft.status,
                 shape: draft.shape,
@@ -212,7 +212,7 @@ export const ClinicalImageObservationsView: React.FC<{
       const nextMarker: ImageAnnotationMarker = {
         id: `obs-${Date.now()}`,
         label: draft.label.trim(),
-        anatomicalSite: draft.anatomicalSite.trim(),
+        category: draft.category.trim(),
         severity: draft.severity,
         status: draft.status,
         shape: draft.shape,
@@ -341,7 +341,7 @@ export const ClinicalImageObservationsView: React.FC<{
                         <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
                       </div>
                       <div className="text-[11px] text-[var(--uie-text-muted)] font-mono">
-                        {obs.anatomicalSite ? `${obs.anatomicalSite} · ` : ''}
+                        {obs.category ? `${obs.category} · ` : ''}
                         Coords ({obs.x.toFixed(1)}%, {obs.y.toFixed(1)}%) · {obs.shape}
                       </div>
                       {obs.notes && (
@@ -479,8 +479,8 @@ export const ClinicalImageObservationsView: React.FC<{
               id="obs-site-input"
               size="sm"
               type="text"
-              value={draft.anatomicalSite}
-              onChange={(e) => setDraft((d) => ({ ...d, anatomicalSite: e.target.value }))}
+              value={draft.category}
+              onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value }))}
               placeholder="e.g. Left Lower Lobe / RLQ"
             />
           </div>
@@ -506,7 +506,7 @@ export const ClinicalImageObservationsView: React.FC<{
                 ariaLabel="Draft status"
                 size="sm"
                 value={draft.status}
-                onChange={(val) => setDraft((d) => ({ ...d, status: val as ObservationStatus }))}
+                onChange={(val) => setDraft((d) => ({ ...d, status: val as AnnotationStatus }))}
                 options={[
                   { value: 'active', label: 'Active' },
                   { value: 'monitoring', label: 'Monitoring' },

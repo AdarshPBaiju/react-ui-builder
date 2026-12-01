@@ -191,6 +191,7 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
   const [dragProgress, setDragProgress] = useState<number | null>(null);
 
   const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const suppressHoldClickRef = useRef(false);
   const dragStartXRef = useRef<number | null>(null);
   const dragMovedRef = useRef(false);
   const trackBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -289,6 +290,7 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
   );
 
   const startHoldOrDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    suppressHoldClickRef.current = false;
     if (isLocked) return;
     const { nextState } = computeNextSwitchValue(effectiveVisual, codec, allowIndeterminate);
     const guardNeeded = requiresSafetyGuard(effectiveVisual, nextState, safetyGuard);
@@ -304,6 +306,8 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
         setHoldProgress(pct);
         if (pct >= 1) {
           clearHold();
+          // Pointer release emits a click after the hold has already committed.
+          suppressHoldClickRef.current = true;
           void commitTransition(nextState);
         }
       }, 24);
@@ -474,6 +478,10 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
     effectiveVisual === 'indeterminate' ? 'mixed' : effectiveVisual === 'on';
 
   const handleTrackClick = () => {
+    if (suppressHoldClickRef.current) {
+      suppressHoldClickRef.current = false;
+      return;
+    }
     if (dragMovedRef.current) {
       dragMovedRef.current = false;
       return;
