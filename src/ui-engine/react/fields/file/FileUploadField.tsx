@@ -58,7 +58,14 @@ export const FileUploadField: React.FC<
 
   const handleFiles = async (fileList: FileList | null, slotId?: string) => {
     if (!fileList || fileList.length === 0) return;
-    await queue.enqueue(Array.from(fileList), slotId);
+    const incoming = Array.from(fileList);
+    const isSingle = cfg.multiple === false || Boolean(slotId);
+    const accepted = isSingle ? incoming.slice(0, 1) : incoming;
+    if (isSingle) {
+      const existing = queue.getItems().filter((item) => slotId ? item.slotId === slotId : true);
+      existing.forEach((item) => queue.remove(item.id));
+    }
+    await queue.enqueue(accepted, slotId);
     onChange(queue.getItems(), { discrete: true });
     onBlur();
   };
@@ -164,7 +171,7 @@ export const FileUploadField: React.FC<
                     className="sr-only"
                     disabled={disabled || readOnly}
                     accept={slot.accept?.join(',') ?? acceptAttr}
-                    onChange={(e) => void handleFiles(e.target.files, slot.id)}
+                    onChange={(e) => { void handleFiles(e.target.files, slot.id); e.currentTarget.value = ''; }}
                   />
                 </label>
               </div>
@@ -226,7 +233,7 @@ export const FileUploadField: React.FC<
           multiple={cfg.multiple !== false}
           disabled={disabled || readOnly}
           accept={acceptAttr}
-          onChange={(e) => void handleFiles(e.target.files)}
+          onChange={(e) => { void handleFiles(e.target.files); e.currentTarget.value = ''; }}
         />
       </label>
 

@@ -17,6 +17,15 @@ export class AsyncOptionsController {
   private seqMap = new Map<string, number>();
   private cache = new Map<string, SelectPageResult>();
 
+  private stable(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map((item) => this.stable(item)).join(',')}]`;
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${this.stable(record[key])}`).join(',')}}`;
+    }
+    return JSON.stringify(value) ?? 'undefined';
+  }
+
   async load(
     fieldKey: string,
     loader: SelectPageLoader,
@@ -29,19 +38,21 @@ export class AsyncOptionsController {
       parentId?: string | null;
     }
   ): Promise<SelectPageResult | null> {
-    const cacheKey = `${fieldKey}:${JSON.stringify(params)}`;
+    const previous = this.controllers.get(fieldKey);
+    previous?.abort();
+    this.controllers.delete(fieldKey);
+    const seq = (this.seqMap.get(fieldKey) ?? 0) + 1;
+    this.seqMap.set(fieldKey, seq);
+    const cacheKey = `${fieldKey}:${this.stable(params)}`;
     const cached = this.cache.get(cacheKey);
     if (cached && !params.cursor) {
+      this.cache.delete(cacheKey);
+      this.cache.set(cacheKey, cached);
       return cached;
     }
 
-    const prevController = this.controllers.get(fieldKey);
-    if (prevController) prevController.abort();
-
     const controller = new AbortController();
     this.controllers.set(fieldKey, controller);
-    const seq = (this.seqMap.get(fieldKey) ?? 0) + 1;
-    this.seqMap.set(fieldKey, seq);
 
     try {
       const result = await loader({
@@ -71,9 +82,14 @@ export class AsyncOptionsController {
 
   invalidate(fieldKey?: string) {
     if (!fieldKey) {
+      this.abortAll();
+      for (const key of this.seqMap.keys()) this.seqMap.set(key, this.seqMap.get(key)! + 1);
       this.cache.clear();
       return;
     }
+    this.controllers.get(fieldKey)?.abort();
+    this.controllers.delete(fieldKey);
+    this.seqMap.set(fieldKey, (this.seqMap.get(fieldKey) ?? 0) + 1);
     for (const k of this.cache.keys()) {
       if (k.startsWith(`${fieldKey}:`)) {
         this.cache.delete(k);

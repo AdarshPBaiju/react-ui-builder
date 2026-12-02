@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
@@ -166,7 +167,21 @@ const VALID_ROUTES: ShowcaseRouteId[] = [
 export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onBackToMain }) => {
   const { resolved, updateRuntimeConfig, resetRuntimeConfig } = useUIControl();
   const { pushToast } = useToast();
-  const [activeRoute, setActiveRoute] = useState<ShowcaseRouteId>('executive-overview');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeSegment = location.pathname.split('/').filter(Boolean)[1];
+  const activeRoute = VALID_ROUTES.includes(routeSegment as ShowcaseRouteId)
+    ? routeSegment as ShowcaseRouteId
+    : 'executive-overview';
+  const setActiveRoute = useCallback((routeId: ShowcaseRouteId) => {
+    navigate(`/showcase/${routeId}`, { preventScrollReset: true });
+  }, [navigate]);
+
+  useEffect(() => {
+    if (routeSegment !== activeRoute) {
+      navigate(`/showcase/${activeRoute}`, { replace: true });
+    }
+  }, [activeRoute, navigate, routeSegment]);
   const [skinId, setSkinId] = useState<ShowcaseSkinId>('sovereign-teal');
   const [orgUnit, setOrgUnit] = useState('global-hq');
   const [fiscalPeriod, setFiscalPeriod] = useState('fy26-q4');
@@ -175,7 +190,7 @@ export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onB
 
   const activeSkin = SHOWCASE_SKINS[skinId];
 
-  const applySkin = (nextId: ShowcaseSkinId) => {
+  const applySkin = useCallback((nextId: ShowcaseSkinId) => {
     const s = SHOWCASE_SKINS[nextId];
     setSkinId(nextId);
     updateRuntimeConfig({
@@ -189,7 +204,7 @@ export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onB
       title: `Skin switched → ${s.label}`,
       description: `Inputs: ${s.inputVariant} • Cards: ${s.cardSurface} • Sidebar gradient synced`,
     });
-  };
+  }, [pushToast, updateRuntimeConfig]);
 
   useKeybinding('sc-go-overview', 'g o', () => setActiveRoute('executive-overview'), {
     description: 'Jump to Executive Overview',
@@ -270,7 +285,7 @@ export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onB
         : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onBackToMain]
+    [applySkin, onBackToMain, setActiveRoute]
   );
 
   const renderActiveView = () => {

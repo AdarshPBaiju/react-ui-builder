@@ -274,6 +274,7 @@ export const UIControlDrawer: React.FC<{
                   { value: 'underlined', label: 'Underlined' },
                   { value: 'glass', label: 'Glass' },
                   { value: 'brutal', label: 'Brutal' },
+                  { value: 'dotted', label: 'Dotted border' },
                 ]}
               />
             </div>

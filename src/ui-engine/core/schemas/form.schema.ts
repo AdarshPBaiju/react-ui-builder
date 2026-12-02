@@ -260,7 +260,7 @@ export interface FieldValidationRule {
 export interface FieldUIOverride {
   /** Fill the available height of a containing layout row. */
   stretch?: boolean;
-  variant?: 'outlined' | 'filled' | 'underlined' | 'glass' | 'brutal';
+  variant?: 'outlined' | 'filled' | 'underlined' | 'glass' | 'brutal' | 'dotted';
   size?: 'xs' | 'sm' | 'md' | 'lg';
   labelPlacement?: 'top' | 'left-inline' | 'floating' | 'hidden';
   className?: string;

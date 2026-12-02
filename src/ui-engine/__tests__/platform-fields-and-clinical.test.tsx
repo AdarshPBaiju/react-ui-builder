@@ -473,14 +473,14 @@ describe('Pagination Sync, URL/State Modes, Animated Overlays, Missed Fields & C
     expect(tbl.getAttribute('data-column-borders')).toBe('true');
     expect(tbl.getAttribute('data-striped-rows')).toBe('true');
     expect(tbl.getAttribute('data-column-resize')).toBe('true');
-    expect(screen.queryAllByRole('separator').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('table [role="separator"]').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Column Borders: ON' }));
     fireEvent.click(screen.getByRole('button', { name: 'Zebra Rows: ON' }));
     fireEvent.click(screen.getByRole('button', { name: 'Drag Resize: ON' }));
     expect(container.querySelector('table')?.getAttribute('data-column-borders')).toBeNull();
     expect(container.querySelector('table')?.getAttribute('data-striped-rows')).toBeNull();
-    expect(screen.queryAllByRole('separator').length).toBe(0);
+    expect(container.querySelectorAll('table [role="separator"]').length).toBe(0);
   });
 
   it('strictly gates column borders, zebra row striping, column width drag-resize, reorder & pinning by developer config', () => {

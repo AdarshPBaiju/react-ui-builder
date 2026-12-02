@@ -267,6 +267,11 @@ export interface TableSchema<TRow = Record<string, unknown>> {
   rowDetail?: (row: TRow) => TableRowDetail | null;
   /** Actions shown in the bulk-selection strip (Batch Approve, Flag, Delete, …) */
   bulkActions?: TableBulkAction[];
+  /** Developer-selected small-screen rendering. 'cards' renders stacked records; 'table' keeps a horizontally scrollable semantic table. Defaults to 'cards' for compatibility with enableMobileCards. */
+  responsiveLayout?: 'cards' | 'table';
+  /** Container-width threshold in CSS pixels for the responsive layout (default 560). */
+  mobileBreakpointPx?: number;
+  /** @deprecated Use responsiveLayout: 'table' | 'cards'. */
   enableMobileCards?: boolean;
   /** Live toggle to blur/mask any column flagged with privacySensitive: true */
   privacyMasked?: boolean;

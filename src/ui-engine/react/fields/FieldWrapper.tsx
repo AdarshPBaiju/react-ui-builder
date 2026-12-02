@@ -56,6 +56,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   const variant = field.uiOverride?.variant ?? resolved.forms.inputVariant;
   const size = field.uiOverride?.size ?? resolved.forms.inputSize ?? 'md';
   const hasError = issues.some((i) => i.severity === 'error');
+  const showInlineErrors = resolved.forms.errors.displayMode !== 'summary-banner';
   const customCls = field.uiOverride?.className ?? '';
   const variantClass = `uie-input-base uie-input-${size} uie-input-${variant} ${hasError ? 'uie-input-error' : ''} ${customCls}`.trim();
 
@@ -281,10 +282,10 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
         {field.prefix && (
           <span className="uie-input-addon uie-input-addon--start">{field.prefix}</span>
         )}
-        <div className="min-w-0 flex-1 flex items-center">
+        <div className="min-w-0 flex-1 flex items-stretch [&>*]:w-full">
           {children({
             inputId,
-            describedById: issues.length > 0 ? errorId : undefined,
+            describedById: showInlineErrors && issues.length > 0 ? errorId : undefined,
             hasError,
             variantClass,
           })}
@@ -296,7 +297,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
       {field.description && (
         <p className="text-[11px] leading-relaxed text-[var(--uie-text-muted)] mt-1">{field.description}</p>
       )}
-      {resolved.forms.errors.displayMode !== 'summary-banner' && (
+      {showInlineErrors && (
         <FieldErrorSlot
           id={errorId}
           issues={issues}

@@ -1,9 +1,11 @@
 import React, { forwardRef, useEffect, useId, useRef } from 'react';
 import { Check, Minus, X } from 'lucide-react';
 import { EngineButton } from './Button';
+import type { InputVariant } from '../../core/engines/control-engine/types';
+import { useOptionalUIControl } from '../providers/UIControlProvider';
 
 export type EngineInputSize = 'xs' | 'sm' | 'md' | 'lg';
-export type EngineInputVariant = 'outlined' | 'filled';
+export type EngineInputVariant = InputVariant;
 
 const SIZE_CLASS: Record<EngineInputSize, string> = {
   xs: 'uie-input-xs',
@@ -15,6 +17,10 @@ const SIZE_CLASS: Record<EngineInputSize, string> = {
 const VARIANT_CLASS: Record<EngineInputVariant, string> = {
   outlined: 'uie-input-outlined',
   filled: 'uie-input-filled',
+  underlined: 'uie-input-underlined',
+  glass: 'uie-input-glass',
+  brutal: 'uie-input-brutal',
+  dotted: 'uie-input-dotted',
 };
 
 export interface EngineInputProps
@@ -38,7 +44,7 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
   (
     {
       size = 'sm',
-      variant = 'outlined',
+      variant: variantProp,
       leadingIcon,
       trailingAdornment,
       clearable = false,
@@ -53,6 +59,8 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
     },
     ref
   ) => {
+    const controls = useOptionalUIControl();
+    const variant = variantProp ?? controls?.resolved.forms.inputVariant ?? 'outlined';
     const strVal = value === undefined || value === null ? '' : String(value);
     const hasClear = clearable && strVal.length > 0 && !disabled && !readOnly;
     const isComposite = Boolean(leadingIcon || trailingAdornment || clearable);
@@ -139,7 +147,7 @@ export const EngineNumberInput = forwardRef<HTMLInputElement, EngineNumberInputP
       value,
       onValueChange,
       size = 'sm',
-      variant = 'outlined',
+      variant: variantProp,
       min,
       max,
       step = 1,
@@ -156,6 +164,8 @@ export const EngineNumberInput = forwardRef<HTMLInputElement, EngineNumberInputP
     },
     ref
   ) => {
+    const controls = useOptionalUIControl();
+    const variant = variantProp ?? controls?.resolved.forms.inputVariant ?? 'outlined';
     const strVal = value === undefined || value === null ? '' : String(value);
     const sizeCls = SIZE_CLASS[size];
     const variantCls = VARIANT_CLASS[variant];
@@ -233,7 +243,9 @@ export interface EngineTextareaProps extends React.TextareaHTMLAttributes<HTMLTe
  * Optimized UI-Engine Textarea primitive with single focus border and optional character counter.
  */
 export const EngineTextarea = forwardRef<HTMLTextAreaElement, EngineTextareaProps>(
-  ({ size = 'sm', variant = 'outlined', error = false, showCount = false, className = '', value, ...rest }, ref) => {
+  ({ size = 'sm', variant: variantProp, error = false, showCount = false, className = '', value, ...rest }, ref) => {
+    const controls = useOptionalUIControl();
+    const variant = variantProp ?? controls?.resolved.forms.inputVariant ?? 'outlined';
     const strVal = typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
     return (
       <div className="w-full space-y-1">

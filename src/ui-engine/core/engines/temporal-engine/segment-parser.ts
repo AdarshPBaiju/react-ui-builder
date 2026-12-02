@@ -147,8 +147,9 @@ export function parseSmartDateInput(raw: string, referenceDate: CalendarDate): C
     const day = Number(dmy[1]);
     const month = Number(dmy[2]);
     const year = Number(dmy[3]);
-    if (month >= 1 && month <= 12) {
-      return { year, month, day: clampDay(year, month, day) };
+    const maxDay = month >= 1 && month <= 12 ? clampDay(year, month, 31) : 0;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= maxDay) {
+      return { year, month, day };
     }
   }
 

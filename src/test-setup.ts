@@ -1,5 +1,20 @@
 import '@testing-library/jest-dom/vitest';
 
+// React Router's data router creates a Request for in-memory navigations. Node's
+// undici Request rejects jsdom's cross-realm AbortSignal, so keep the signal on
+// the test Request object while letting the native Request initialize normally.
+const NativeRequest = globalThis.Request;
+if (typeof NativeRequest !== 'undefined') {
+  class TestRequest extends NativeRequest {
+    constructor(input: RequestInfo | URL, init?: RequestInit) {
+      const { signal, ...nativeInit } = init ?? {};
+      super(input, nativeInit);
+      if (signal) Object.defineProperty(this, 'signal', { configurable: true, value: signal });
+    }
+  }
+  globalThis.Request = TestRequest as typeof Request;
+}
+
 class ResizeObserverMock {
   observe() {}
   unobserve() {}
@@ -35,4 +50,8 @@ if (typeof globalThis.matchMedia === 'undefined') {
 
 if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
+}
+
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'scrollTo', { configurable: true, value: () => {} });
 }

@@ -1026,7 +1026,11 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     [columnResizeEnabled, snap.columnWidths, store]
   );
 
-  const isMobileCards = Boolean(schema.enableMobileCards !== false && width < 560);
+  const mobileBreakpoint = Number.isFinite(schema.mobileBreakpointPx)
+    ? Math.max(320, schema.mobileBreakpointPx!)
+    : 560;
+  const mobileLayout = schema.responsiveLayout ?? (schema.enableMobileCards === false ? 'table' : 'cards');
+  const isMobileCards = mobileLayout === 'cards' && width < mobileBreakpoint;
   const rowKey = schema.rowKey ?? 'id';
 
   const canExpand = Boolean(schema.enableRowExpansion && schema.rowDetail);
@@ -1510,7 +1514,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
           {schema.searchScope && schema.searchScope.length > 0 ? (
-            <div className="uie-input-base uie-input-sm uie-input-outlined uie-input-group flex items-stretch flex-1 max-w-md min-w-[220px] !p-0">
+            <div className={`uie-input-base uie-input-sm uie-input-${resolved.forms.inputVariant} uie-input-group flex items-stretch flex-1 max-w-md min-w-[220px] !p-0`}>
               <span className="uie-input-affix shrink-0">
                 <Search className="w-3.5 h-3.5" />
               </span>
@@ -1779,23 +1783,47 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
         <div className="space-y-2.5">
           {pageRows.map((row, rIdx) => {
             const id = String(row[rowKey] ?? rIdx);
+            const selected = selectedIdSet.has(id);
+            const expanded = expandedRowId === id;
+            const detail = expanded ? schema.rowDetail?.(row) : null;
             return (
               <div
                 key={id}
-                className="p-3 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] space-y-1.5"
+                className="min-w-0 p-3 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] space-y-1.5"
               >
+                {(schema.enableRowSelection || canExpand) && (
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--uie-border-subtle)]">
+                    {schema.enableRowSelection ? (
+                      <EngineCheckbox checked={selected} ariaLabel={`${selected ? 'Deselect' : 'Select'} row ${id}`} onChange={() => handleToggleSelectRow(id)} />
+                    ) : <span />}
+                    {canExpand && (
+                      <EngineButton aria-expanded={expanded} aria-label={`${expanded ? 'Hide' : 'Show'} details for row ${id}`} onClick={() => handleToggleExpandRow(id)} className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-[var(--uie-radius-sm)] hover:bg-[var(--uie-bg-hover)]">
+                        <ChevronDown className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                      </EngineButton>
+                    )}
+                  </div>
+                )}
                 {visibleCols.map((col) => (
-                  <div key={col.id} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-[var(--uie-text-muted)]">{col.header}</span>
-                    <span className="font-medium text-[var(--uie-text-primary)]">{renderCell(col, row)}</span>
+                  <div key={col.id} className="grid grid-cols-[minmax(5rem,0.7fr)_minmax(0,1.3fr)] items-start gap-3 py-1.5 text-xs">
+                    <span className="min-w-0 text-[var(--uie-text-muted)] break-words">{col.header}</span>
+                    <span className="min-w-0 text-right font-medium text-[var(--uie-text-primary)] break-words">{renderCell(col, row)}</span>
                   </div>
                 ))}
-                {schema.rowActions && (
+                {detail && (
+                  <section className="pt-2 border-t border-[var(--uie-border-subtle)]" aria-label={detail.title ?? 'Row details'}>
+                    {detail.title && <h3 className="text-xs font-semibold">{detail.title}</h3>}
+                    {detail.subtitle && <p className="mb-2 text-xs text-[var(--uie-text-muted)]">{detail.subtitle}</p>}
+                    <dl className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-2">
+                      {detail.items.map((item, index) => <div key={`${item.label}-${index}`} className="min-w-0"><dt className="text-[11px] text-[var(--uie-text-muted)]">{item.label}</dt><dd className="break-words text-xs text-[var(--uie-text-primary)]">{item.value}</dd></div>)}
+                    </dl>
+                  </section>
+                )}
+                {schema.rowActions && schema.rowActions.length > 0 && (
                   <div className="flex justify-end gap-1.5 pt-2 border-t border-[var(--uie-border-subtle)]">
                     {schema.rowActions.map((act) => (
                       <Button
                         key={act.id}
-                        size="xs"
+                        size="sm"
                         variant="soft"
                         intent={act.intent === 'danger' ? 'danger' : 'primary'}
                         onClick={() => onRowAction?.(act.id, row, rIdx)}
@@ -2066,7 +2094,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                           className="group/resizer absolute -right-[3px] top-0 bottom-0 w-[7px] z-10 cursor-col-resize select-none inline-flex items-center justify-center"
                         >
                           <span
-                            className={`w-[2px] rounded-full transition-all ${
+                            className={`w-[2px] rounded-full ${
                               resizingColId === col.id
                                 ? 'h-full bg-[var(--uie-accent-primary)] opacity-100'
                                 : columnBordersEnabled

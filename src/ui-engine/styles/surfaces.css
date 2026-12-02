@@ -479,6 +479,18 @@
     box-shadow: var(--uie-input-shadow, none);
   }
 
+  .uie-input-dotted {
+    background-color: var(--uie-bg-surface);
+    border: var(--uie-input-border-width, var(--uie-border-width, 1px)) dotted var(--uie-input-border-color, var(--uie-border-strong));
+    border-radius: var(--uie-radius-sm);
+    --uie-input-radius: var(--uie-radius-sm);
+  }
+
+  .uie-input-dotted:hover:not(:disabled):not([aria-readonly="true"]):not(:focus):not(:focus-within) {
+    border-color: var(--uie-accent-primary);
+    background-color: color-mix(in srgb, var(--uie-bg-surface) 94%, var(--uie-accent-soft));
+  }
+
   .uie-input-outlined:hover:not(:disabled):not([aria-readonly="true"]):not(:focus):not(:focus-within) {
     border-color: var(--uie-border-strong);
     box-shadow: var(--uie-input-shadow-hover, none);
@@ -494,7 +506,8 @@
   .uie-input-outlined,
   .uie-input-filled,
   .uie-input-underlined,
-  .uie-input-brutal {
+  .uie-input-brutal,
+  .uie-input-dotted {
     --uie-input-radius: var(--uie-radius-sm);
   }
 

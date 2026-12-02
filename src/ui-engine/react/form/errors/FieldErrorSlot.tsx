@@ -20,25 +20,32 @@ export const FieldErrorSlot: React.FC<{
 
   const shown = maxVisible === 'all' ? sorted : sorted.slice(0, maxVisible);
   const hiddenCount = sorted.length - shown.length;
+  const hasErrors = sorted.some((issue) => issue.severity === 'error');
 
   return (
-    <div id={id} className="space-y-1 text-xs mt-1" aria-live="polite">
+    <div
+      id={id}
+      className="space-y-1 text-xs mt-1"
+      role={hasErrors ? 'alert' : 'status'}
+      aria-live={hasErrors ? 'assertive' : 'polite'}
+      aria-atomic="true"
+    >
       {shown.map((issue) => {
         const isWarn = issue.severity === 'warning';
         return (
           <div
             key={issue.id}
-            className={`flex items-center justify-between gap-2 ${
+            className={`flex items-start justify-between gap-2 ${
               isWarn ? 'text-[var(--uie-warning)]' : 'text-[var(--uie-danger)]'
             }`}
           >
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex min-w-0 items-start gap-1">
               {isWarn ? (
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               ) : (
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span>{issue.message}</span>
+              <span className="break-words">{issue.message}</span>
             </span>
 
             {issue.quickFix && onQuickFix && (

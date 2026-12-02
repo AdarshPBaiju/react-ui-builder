@@ -40,6 +40,7 @@ export class FileUploadQueue {
   private filesMap = new Map<string, File>();
   private controllers = new Map<string, AbortController>();
   private activeCount = 0;
+  private destroyed = false;
   private listeners = new Set<() => void>();
 
   constructor(
@@ -64,6 +65,7 @@ export class FileUploadQueue {
 
   async enqueue(files: File[], slotId?: string) {
     for (const file of files) {
+      if (this.destroyed) return;
       const id = `f_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
       if (this.options.maxSizeBytes && file.size > this.options.maxSizeBytes) {
@@ -86,6 +88,7 @@ export class FileUploadQueue {
 
       if (this.options.verifyMagicBytes !== false) {
         const check = await verifyFileMagicSignature(file, file.type, this.options.accept, file.name);
+        if (this.destroyed) return;
         if (!check.ok) {
           this.items = [
             ...this.items,
@@ -130,6 +133,7 @@ export class FileUploadQueue {
   }
 
   private pump() {
+    if (this.destroyed) return;
     const max = this.options.maxConcurrent ?? 3;
     while (this.activeCount < max) {
       const next = this.items.find((i) => i.status === 'queued');
@@ -184,6 +188,12 @@ export class FileUploadQueue {
   }
 
   pause(id: string) {
+    const item = this.items.find((entry) => entry.id === id);
+    if (!item || !['queued', 'uploading'].includes(item.status)) return;
+    if (item.status === 'queued') {
+      this.patchItem(id, { status: 'paused' });
+      return;
+    }
     this.patchItem(id, { status: 'paused' });
     this.controllers.get(id)?.abort();
   }
@@ -196,6 +206,7 @@ export class FileUploadQueue {
   }
 
   cancel(id: string) {
+    if (!this.items.some((item) => item.id === id)) return;
     this.patchItem(id, { status: 'cancelled' });
     this.controllers.get(id)?.abort();
     this.blobRegistry.revoke(id);
@@ -227,9 +238,17 @@ export class FileUploadQueue {
   }
 
   destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
     for (const c of this.controllers.values()) c.abort();
     this.controllers.clear();
+    this.items = this.items.map((item) => ['queued', 'uploading', 'paused'].includes(item.status)
+      ? { ...item, status: 'cancelled' }
+      : item);
+    this.filesMap.clear();
     this.blobRegistry.revokeAll();
+    this.emit();
+    this.listeners.clear();
   }
 
   private patchItem(id: string, patch: Partial<FileQueueItem>) {

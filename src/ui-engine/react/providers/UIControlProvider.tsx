@@ -295,3 +295,8 @@ export function useUIControl(): UIControlContextValue {
   }
   return ctx;
 }
+
+/** Read UI control state when available without requiring a provider for standalone primitives. */
+export function useOptionalUIControl(): UIControlContextValue | null {
+  return useContext(UIControlContext);
+}

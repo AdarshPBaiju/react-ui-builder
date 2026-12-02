@@ -111,6 +111,8 @@ export class FormStore {
   private undoStack: Array<Record<string, unknown>> = [];
   private redoStack: Array<Record<string, unknown>> = [];
   private historyDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private asyncValidation = new Map<string, { controller: AbortController; seq: number }>();
+  private asyncValidationSeq = 0;
 
   private globalListeners = new Set<() => void>();
   private pathListeners = new Map<string, Set<() => void>>();
@@ -294,6 +296,12 @@ export class FormStore {
 
     const dirtyPaths = getDirtyPaths(prevValues, nextValues);
     this.issueStore.clearServerErrorsForEditedPath(path);
+    const priorValidation = this.asyncValidation.get(path) ?? this.asyncValidation.get(resolvedPath);
+    priorValidation?.controller.abort();
+    this.asyncValidation.delete(path);
+    this.asyncValidation.delete(resolvedPath);
+    this.issueStore.replacePathForSources(path, ['fe-async'], []);
+    if (resolvedPath !== path) this.issueStore.replacePathForSources(resolvedPath, ['fe-async'], []);
 
     this.snapshot = {
       ...this.snapshot,
@@ -306,12 +314,14 @@ export class FormStore {
       },
     };
 
-    if (options.validate || this.snapshot.submitCount > 0 || this.issueStore.getByPath(path).length > 0) {
+    const shouldValidate = options.validate || this.snapshot.submitCount > 0 || this.issueStore.getByPath(path).length > 0;
+    if (shouldValidate) {
       const active = flattenActiveFields(this.schema.layout, nextValues, this.permissions);
       const meta = active.find((m) => m.fullPath === path || m.fullPath === resolvedPath);
       if (meta) {
         const fieldIssues = validateSingleField(meta, nextValues);
         this.issueStore.replacePathForSources(meta.fullPath, ['fe-sync'], fieldIssues);
+        void this.validateAsyncField(meta, nextValues);
       }
     }
 
@@ -332,6 +342,7 @@ export class FormStore {
       if (meta) {
         const fieldIssues = validateSingleField(meta, this.snapshot.values);
         this.issueStore.replacePathForSources(meta.fullPath, ['fe-sync'], fieldIssues);
+        void this.validateAsyncField(meta, this.snapshot.values);
       }
     }
     this.emitPaths(new Set([path]));
@@ -355,6 +366,14 @@ export class FormStore {
     const prevValues = this.snapshot.values;
     const current = (getByPath(prevValues, repeaterName) as Array<Record<string, unknown>>) ?? [];
     const nextRows = current.filter((r) => r._rowId !== rowId);
+    const rowPrefix = `${repeaterName}.${rowId}`;
+    for (const [path, validation] of this.asyncValidation) {
+      if (path === rowPrefix || path.startsWith(`${rowPrefix}.`)) {
+        validation.controller.abort();
+        this.asyncValidation.delete(path);
+        this.issueStore.replacePathForSources(path, ['fe-async'], []);
+      }
+    }
     let nextValues = setByPath(prevValues, repeaterName, nextRows);
     const computeRes = runComputeGraph(nextValues, collectComputeNodes(this.schema.layout, nextValues));
     nextValues = computeRes.values;
@@ -468,8 +487,55 @@ export class FormStore {
       this.permissions,
       scopeWizardStepId
     );
-    this.issueStore.replaceBySources(['fe-sync', 'fe-cross'], [...syncIssues, ...crossIssues]);
+    const active = flattenActiveFields(this.schema.layout, this.snapshot.values, this.permissions, scopeWizardStepId);
+    const activeAsyncPaths = new Set(active.filter((meta) => meta.field.validation?.asyncValidator).map((meta) => meta.fullPath));
+    for (const [path, validation] of this.asyncValidation) {
+      if (!activeAsyncPaths.has(path)) {
+        validation.controller.abort();
+        this.asyncValidation.delete(path);
+      }
+    }
+    this.issueStore.replaceBySources(['fe-sync', 'fe-cross', 'fe-async'], [...syncIssues, ...crossIssues]);
+    active.forEach((meta) => { if (meta.field.validation?.asyncValidator) void this.validateAsyncField(meta, this.snapshot.values); });
     return !this.issueStore.hasBlockingErrors();
+  }
+
+  private async validateAsyncField(meta: ReturnType<typeof flattenActiveFields>[number], values: Record<string, unknown>): Promise<FormIssue | null> {
+    const validator = meta.field.validation?.asyncValidator;
+    if (!validator) return null;
+    const previous = this.asyncValidation.get(meta.fullPath);
+    previous?.controller.abort();
+    const controller = new AbortController();
+    const seq = ++this.asyncValidationSeq;
+    this.asyncValidation.set(meta.fullPath, { controller, seq });
+    const value = meta.row ? getByPath(meta.row, meta.field.name) : getByPath(values, meta.fullPath);
+    try {
+      const result = await validator(value, values, controller.signal);
+      if (controller.signal.aborted || this.asyncValidation.get(meta.fullPath)?.seq !== seq) return null;
+      const current = this.resolveRowIdPath(meta.fullPath);
+      if (!Object.is(getByPath(this.snapshot.values, current), value)) return null;
+      const issue: FormIssue | null = result ? {
+        id: `fe_async_${meta.fullPath}_${seq}`, path: meta.fullPath, source: 'fe-async',
+        severity: result.severity ?? 'error', code: result.code ?? 'ASYNC_VALIDATION', message: result.message,
+      } : null;
+      this.issueStore.replacePathForSources(meta.fullPath, ['fe-async'], issue ? [issue] : []);
+      return issue;
+    } catch (error) {
+      if (controller.signal.aborted || this.asyncValidation.get(meta.fullPath)?.seq !== seq) return null;
+      const issue: FormIssue = { id: `fe_async_${meta.fullPath}_${seq}`, path: meta.fullPath, source: 'fe-async', severity: 'error', code: 'ASYNC_VALIDATION_FAILED', message: error instanceof Error ? error.message : 'Could not validate this value.' };
+      this.issueStore.replacePathForSources(meta.fullPath, ['fe-async'], [issue]);
+      return issue;
+    } finally {
+      if (this.asyncValidation.get(meta.fullPath)?.seq === seq) this.asyncValidation.delete(meta.fullPath);
+    }
+  }
+
+  private async validateAsync(scopeWizardStepId?: string): Promise<FormIssue[]> {
+    const values = this.snapshot.values;
+    const fields = flattenActiveFields(this.schema.layout, values, this.permissions, scopeWizardStepId)
+      .filter((meta) => meta.field.validation?.asyncValidator);
+    const results = await Promise.all(fields.map((meta) => this.validateAsyncField(meta, values)));
+    return results.filter((issue): issue is FormIssue => Boolean(issue));
   }
 
   captureRowIdSnapshot(): Record<string, string[]> {
@@ -514,7 +580,19 @@ export class FormStore {
     onSubmit: (payload: Record<string, unknown>, meta: { dirtyPayload: Record<string, unknown>; rowIdSnapshot: Record<string, string[]> }) => Promise<void> | void
   ): Promise<{ ok: boolean; issues: FormIssue[] }> {
     this.snapshot = { ...this.snapshot, submitCount: this.snapshot.submitCount + 1 };
-    const valid = this.validate();
+    let valid = this.validate();
+    while (true) {
+      const validatedValues = this.snapshot.values;
+      await this.validateAsync();
+      // Values may change while remote validators run; validate that newer
+      // snapshot too before allowing submission.
+      if (validatedValues !== this.snapshot.values) {
+        this.validate();
+        continue;
+      }
+      valid = !this.issueStore.hasBlockingErrors();
+      break;
+    }
     if (!valid) {
       this.emitAll();
       return { ok: false, issues: this.issueStore.getAll() };

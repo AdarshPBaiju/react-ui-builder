@@ -4,12 +4,38 @@ import type { FormStore } from '../../core/engines/form-engine/form-store';
 import { deleteByPath, stripInternalMetadata } from '../../core/engines/form-engine/path-utils';
 import { useEngine } from '../providers/EngineProvider';
 
-function collectSensitivePaths(nodes: FormLayoutNode[], out = new Set<string>()): Set<string> {
+function collectSensitivePaths(nodes: FormLayoutNode[], out = new Set<string>(), prefix = ''): Set<string> {
   for (const n of nodes) {
-    if (n.kind === 'field' && n.sensitive) out.add(n.name);
-    else if ('children' in n && Array.isArray(n.children)) collectSensitivePaths(n.children, out);
+    if (n.kind === 'field' && n.sensitive) out.add(prefix ? `${prefix}.${n.name}` : n.name);
+    else if (n.kind === 'repeater') {
+      const repeaterPath = `${prefix ? `${prefix}.` : ''}${n.name}`;
+      for (const field of n.fields) {
+        if (field.sensitive) out.add(`${repeaterPath}.*.${field.name}`);
+      }
+      if (n.itemLayout) collectSensitivePaths(n.itemLayout, out, `${repeaterPath}.*`);
+    } else if ('children' in n && Array.isArray(n.children)) {
+      collectSensitivePaths(n.children, out, prefix);
+    }
   }
   return out;
+}
+
+function deleteSensitivePaths(values: Record<string, unknown>, paths: Set<string>): Record<string, unknown> {
+  let result = values;
+  for (const path of paths) {
+    if (!path.includes('.*.')) {
+      result = deleteByPath(result, path);
+      continue;
+    }
+    const [arrayPath, fieldPath] = path.split('.*.');
+    const rows = arrayPath ? arrayPath.split('.').reduce<unknown>((value, key) =>
+      value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined, result) : undefined;
+    if (!Array.isArray(rows)) continue;
+    rows.forEach((row, index) => {
+      if (row && typeof row === 'object') result = deleteByPath(result, `${arrayPath}.${index}.${fieldPath}`);
+    });
+  }
+  return result;
 }
 
 /**
@@ -43,9 +69,7 @@ export function useAutoSaveDraft(store: FormStore, enabled = false, entityKey = 
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         let sanitized = stripInternalMetadata(store.getSnapshot().values);
-        for (const p of sensitivePaths) {
-          sanitized = deleteByPath(sanitized, p);
-        }
+        sanitized = deleteSensitivePaths(sanitized, sensitivePaths);
         adapters.storage.setItem(storageKey, JSON.stringify({ savedAt: Date.now(), values: sanitized }));
       }, 600);
     });

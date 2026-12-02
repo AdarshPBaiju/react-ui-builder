@@ -269,6 +269,51 @@ export const AppShell: React.FC<AppShellProps> = ({
       document.removeEventListener('pointerdown', onPointerDown);
     };
   }, []);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen || !sidebarRef.current) return;
+    const sidebar = sidebarRef.current;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusFirst = () => sidebar.querySelector<HTMLElement>(focusableSelector)?.focus();
+    const focusFrame = window.requestAnimationFrame(focusFirst);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileSidebarOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(sidebar.querySelectorAll<HTMLElement>(focusableSelector));
+      if (!focusable.length) {
+        event.preventDefault();
+        sidebar.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !sidebar.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !sidebar.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const media = window.matchMedia('(min-width: 640px)');
+    const onViewportChange = (event: MediaQueryListEvent) => { if (event.matches) setMobileSidebarOpen(false); };
+    media.addEventListener?.('change', onViewportChange);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousOverflow;
+      media.removeEventListener?.('change', onViewportChange);
+      document.removeEventListener('keydown', onKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [mobileSidebarOpen]);
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [allExpanded, setAllExpanded] = useState(false);
@@ -406,18 +451,25 @@ export const AppShell: React.FC<AppShellProps> = ({
     );
   };
 
-  const startResize = (e: React.MouseEvent) => {
+  const startResize = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!resizableSidebar || sidebarCollapsed) return;
     e.preventDefault();
-    const onMove = (ev: MouseEvent) => {
-      setSidebarWidth(Math.max(228, Math.min(320, ev.clientX)));
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    e.currentTarget.setPointerCapture(pointerId);
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      setSidebarWidth(Math.max(228, Math.min(360, startWidth + ev.clientX - startX)));
     };
     const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const deferredSidebarQuery = useDeferredValue(sidebarQuery);
@@ -468,6 +520,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 if (!isExpanded || (!active && !ancestorActive)) {
                   setExpandedGroups((prev) => ({ ...prev, [item.id]: true }));
                   onSelectNav(findFirstLeafNavItem(item).id);
+                  if (mobileSidebarOpen) setMobileSidebarOpen(false);
                 } else {
                   toggleGroup(item.id);
                 }
@@ -478,8 +531,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               }
             }}
             className={`group/nav relative w-full flex items-center justify-between gap-2 px-2.5 ${
-              depth === 1 ? 'py-2 text-xs' : depth === 2 ? 'py-1.5 text-[11.5px]' : 'py-1 text-[11px]'
-            } rounded-[var(--uie-radius-md)] text-left transition-all duration-150 ${
+              mobileSidebarOpen ? 'min-h-11 py-2.5 text-sm' : depth === 1 ? 'py-2 text-xs' : depth === 2 ? 'py-1.5 text-[11.5px]' : 'py-1 text-[11px]'
+            } rounded-[var(--uie-radius-md)] text-left transition-colors duration-150 ${
               active ? activeCls : ancestorActive ? ancestorCls : baseIdle
             }`}
           >
@@ -511,7 +564,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               ) : (
                 <span
                   aria-hidden="true"
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all ${
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 transition-[background-color,transform] ${
                     active
                       ? customTheme
                         ? 'bg-white scale-125'
@@ -847,10 +900,34 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </header>
 
+      {contextSegments && contextSegments.length > 0 && (
+        <nav aria-label="Workspace context" className="uie-no-print xl:hidden grid grid-cols-2 gap-2 px-3 py-2 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)]">
+          {contextSegments.map((seg) => (
+            <div key={seg.id} className="min-w-0">
+              <div className="mb-1 truncate text-[11px] font-medium text-[var(--uie-text-muted)]">{seg.label}</div>
+              <StyledSelect
+                ariaLabel={`${seg.label} selection`}
+                value={seg.selectedId}
+                options={seg.options.map((option) => ({
+                  value: option.id,
+                  label: option.label,
+                  description: option.description,
+                }))}
+                onChange={seg.onSelect}
+                searchable={seg.options.length > 6}
+                leadingIcon={seg.icon}
+                className="w-full min-w-0"
+              />
+            </div>
+          ))}
+        </nav>
+      )}
+
       <div className="flex-1 flex min-h-0 relative">
         {showSidebar && mobileSidebarOpen && (
           <EngineButton
             aria-label="Close navigation backdrop"
+            tabIndex={-1}
             className="sm:hidden fixed inset-0 top-14 z-30 bg-black/40"
             onClick={() => setMobileSidebarOpen(false)}
           />
@@ -860,6 +937,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             id="app-shell-sidebar"
             ref={sidebarRef}
             aria-label="Workspace sidebar"
+            role={mobileSidebarOpen ? 'dialog' : undefined}
+            aria-modal={mobileSidebarOpen ? true : undefined}
             style={{
               width: sidebarCollapsed ? 68 : sidebarWidth,
               background: sidebarAppearance?.backgroundGradient,
@@ -869,11 +948,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               lockViewportShell
                 ? 'sm:h-full'
                 : 'sm:sticky sm:top-0 sm:h-dvh sm:self-start'
-            } shrink-0 border-r ${
+          } shrink-0 border-r transition-[width] duration-150 ${
               customTheme
                 ? 'border-white/10 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.35)]'
                 : 'border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)]'
-            } flex-col justify-between transition-[width] duration-150 ${
+          } flex-col justify-between ${
               sidebarCollapsed ? 'p-2' : 'p-3'
             }`}
           >
@@ -885,11 +964,31 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
             {/* Optional Drag-to-Resize Handle */}
             {resizableSidebar && !sidebarCollapsed && (
-              <div
-                onMouseDown={startResize}
+              <EngineButton
+                type="button"
+                role="separator"
+                aria-label="Resize navigation sidebar"
+                aria-orientation="vertical"
+                aria-valuemin={228}
+                aria-valuemax={360}
+                aria-valuenow={sidebarWidth}
+                aria-valuetext={`${sidebarWidth} pixels`}
+                onPointerDown={startResize}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                    event.preventDefault();
+                    setSidebarWidth((width) => Math.max(228, Math.min(360, width + (event.key === 'ArrowRight' ? 12 : -12))));
+                  } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    setSidebarWidth(228);
+                  } else if (event.key === 'End') {
+                    event.preventDefault();
+                    setSidebarWidth(360);
+                  }
+                }}
                 onDoubleClick={() => setSidebarWidth(260)}
-                title="Drag to resize sidebar (double-click to reset)"
-                className="absolute top-0 -right-[2px] bottom-0 w-1.5 cursor-col-resize hover:bg-[var(--uie-accent-primary)]/45 transition-colors z-20"
+                title="Drag or use arrow keys to resize; double-click to reset"
+                className="absolute top-0 -right-1.5 bottom-0 z-20 w-3 touch-none cursor-col-resize border-0 bg-transparent p-0 hover:bg-[var(--uie-accent-primary)]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--uie-accent-primary)]"
               />
             )}
 
@@ -1008,7 +1107,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                                 onSelectNav(item.id);
                               }
                             }}
-                            className={`w-full h-10 rounded-[var(--uie-radius-md)] flex items-center justify-center relative transition-all duration-150 ${
+                            className={`w-full h-10 rounded-[var(--uie-radius-md)] flex items-center justify-center relative transition-colors duration-150 ${
                               active
                                 ? customTheme
                                   ? 'bg-white text-[var(--uie-accent-primary)] shadow-md'
@@ -1122,7 +1221,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
           {topNavLevels && mobileNavigation.root && (
-            <nav aria-label="Mobile page navigation" className="uie-no-print sm:hidden grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 p-3 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] shrink-0">
+            <nav aria-label="Mobile page navigation" className="uie-no-print sm:hidden grid grid-cols-2 gap-2 p-3 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] shrink-0">
               <div className={mobileNavigation.pages.length ? 'min-w-0' : 'min-w-0 col-span-full'}>
                 <div className="text-xs font-medium text-[var(--uie-text-muted)] mb-1">Section</div>
                 <StyledSelect

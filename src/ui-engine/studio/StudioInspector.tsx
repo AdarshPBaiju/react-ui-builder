@@ -7,6 +7,7 @@ import type { MaskingExecutionMode, MaskingStrategy } from '../core/engines/rule
 import { COUNTRIES } from '../core/data/countries';
 import { Button, EngineButton } from '../react/primitives/Button';
 import { OptionsListEditor } from './OptionsListEditor';
+import { useOptionalUIControl } from '../react/providers/UIControlProvider';
 
 const ALL_FILE_FORMATS = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.csv', '.xlsx', '.docx', '.json', '.txt', '.zip'];
 
@@ -39,6 +40,8 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
   const [overrideDraft, setOverrideDraft] = useState('{}');
   const [overrideErr, setOverrideErr] = useState<string | null>(null);
   const [formOverrideOpen, setFormOverrideOpen] = useState(false);
+  const inputVariant = useOptionalUIControl()?.resolved.forms.inputVariant ?? 'outlined';
+  const inputClassName = `uie-input-base uie-input-sm uie-input-${inputVariant} text-xs`;
 
   const selectedKey =
     selectedNode?.kind === 'field'
@@ -82,7 +85,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             type="text"
             value={schema.title ?? ''}
             onChange={(e) => onUpdateSchema((s) => ({ ...s, title: e.target.value }))}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           />
         </div>
         <div>
@@ -91,7 +94,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             rows={2}
             value={schema.description ?? ''}
             onChange={(e) => onUpdateSchema((s) => ({ ...s, description: e.target.value }))}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -101,7 +104,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               type="text"
               value={schema.submitLabel ?? 'Submit'}
               onChange={(e) => onUpdateSchema((s) => ({ ...s, submitLabel: e.target.value }))}
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             />
           </div>
           <div>
@@ -114,7 +117,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                   displayMode: e.target.value as 'edit' | 'detail' | 'inline-edit',
                 }))
               }
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             >
               <option value="edit">Edit</option>
               <option value="detail">Read-Only Detail</option>
@@ -152,7 +155,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 onChange={(e) =>
                   onUpdateNode((n) => (n.kind === 'section' ? { ...n, title: e.target.value } : n))
                 }
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               />
             </div>
             <div>
@@ -163,7 +166,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 onChange={(e) =>
                   onUpdateNode((n) => (n.kind === 'section' ? { ...n, subtitle: e.target.value } : n))
                 }
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               />
             </div>
           </>
@@ -180,7 +183,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                   n.kind === 'grid' ? { ...n, columns: Math.max(1, Math.min(12, Number(e.target.value))) } : n
                 )
               }
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+              className={`${inputClassName} font-mono`}
             />
           </div>
         )}
@@ -303,7 +306,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             onChange={(e) =>
               onUpdateNode((n) => (n.kind === 'repeater' ? { ...n, label: e.target.value } : n))
             }
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -318,7 +321,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     : n
                 )
               }
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             >
               <option value="editable-grid">Editable Grid</option>
               <option value="cards">Cards</option>
@@ -343,7 +346,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     : n
                 )
               }
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             >
               <option value="drawer-right">Drawer Right</option>
               <option value="drawer-left">Drawer Left</option>
@@ -410,7 +413,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           type="text"
           value={selectedNode.label}
           onChange={(e) => onUpdateField((n) => ({ ...n, label: e.target.value }))}
-          className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+          className={`${inputClassName}`}
         />
       </div>
 
@@ -421,7 +424,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             type="text"
             value={selectedNode.name}
             onChange={(e) => onUpdateField((n) => ({ ...n, name: e.target.value }))}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+            className={`${inputClassName} font-mono`}
           />
         </div>
         <div>
@@ -430,7 +433,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             type="text"
             value={selectedNode.placeholder ?? ''}
             onChange={(e) => onUpdateField((n) => ({ ...n, placeholder: e.target.value || undefined }))}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           />
         </div>
       </div>
@@ -447,7 +450,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               const span = Math.min(12, Math.max(1, Number(e.target.value)));
               onUpdateField((n) => ({ ...n, colSpan: span }));
             }}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+            className={`${inputClassName} font-mono`}
           />
         </div>
         <div>
@@ -460,7 +463,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 uiOverride: { ...n.uiOverride, variant: (e.target.value || undefined) as InputVariant | undefined },
               }))
             }
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           >
             <option value="">Inherit</option>
             <option value="outlined">Outlined</option>
@@ -468,6 +471,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <option value="underlined">Underlined</option>
             <option value="glass">Glass</option>
             <option value="brutal">Brutal</option>
+            <option value="dotted">Dotted border</option>
           </select>
         </div>
         <div>
@@ -480,7 +484,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 uiOverride: { ...n.uiOverride, size: (e.target.value || undefined) as InputSize | undefined },
               }))
             }
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           >
             <option value="">Inherit</option>
             <option value="sm">SM</option>
@@ -504,7 +508,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 },
               }))
             }
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           >
             <option value="">Inherit</option>
             <option value="top">Top</option>
@@ -520,14 +524,14 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               placeholder="Pre"
               value={selectedNode.prefix ?? ''}
               onChange={(e) => onUpdateField((n) => ({ ...n, prefix: e.target.value || undefined }))}
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             />
             <input
               type="text"
               placeholder="Suf"
               value={selectedNode.suffix ?? ''}
               onChange={(e) => onUpdateField((n) => ({ ...n, suffix: e.target.value || undefined }))}
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             />
           </div>
         </div>
@@ -554,7 +558,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                   phoneConfig: { ...n.phoneConfig, defaultCountry: e.target.value },
                 }))
               }
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             >
               {COUNTRIES.map((c) => (
                 <option key={c.iso2} value={c.iso2}>
@@ -601,7 +605,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     },
                   }))
                 }
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               >
                 <option value="html">Sanitized HTML</option>
                 <option value="markdown">Markdown</option>
@@ -626,7 +630,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     },
                   }));
                 }}
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               />
             </div>
           </div>
@@ -650,7 +654,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     },
                   }));
                 }}
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               />
             </div>
             <label className="inline-flex items-center gap-1.5 h-8 px-2 cursor-pointer">
@@ -695,7 +699,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     },
                   }))
                 }
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               >
                 <option value="circle">Circle</option>
                 <option value="square">Square</option>
@@ -720,7 +724,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     },
                   }));
                 }}
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               />
             </div>
           </div>
@@ -750,7 +754,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               placeholder="Currency (USD/INR)"
               value={selectedNode.currencyCode ?? 'USD'}
               onChange={(e) => onUpdateField((n) => ({ ...n, currencyCode: e.target.value }))}
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+              className={`${inputClassName} font-mono`}
             />
           )}
           <input
@@ -760,7 +764,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             onChange={(e) =>
               onUpdateField((n) => ({ ...n, step: e.target.value === '' ? undefined : Number(e.target.value) }))
             }
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+            className={`${inputClassName} font-mono`}
           />
         </div>
       )}
@@ -862,7 +866,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 validation: isNum ? { ...n.validation, min: v } : { ...n.validation, minLength: v },
               }));
             }}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+            className={`${inputClassName} font-mono`}
           />
           <input
             type="number"
@@ -876,7 +880,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 validation: isNum ? { ...n.validation, max: v } : { ...n.validation, maxLength: v },
               }));
             }}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+            className={`${inputClassName} font-mono`}
           />
         </div>
         <input
@@ -889,7 +893,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               validation: { ...n.validation, pattern: e.target.value || undefined },
             }))
           }
-          className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+          className={`${inputClassName} font-mono`}
         />
       </div>
 
@@ -910,7 +914,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 : undefined,
             }));
           }}
-          className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+          className={`${inputClassName}`}
         >
           <option value="">Always visible (no condition)</option>
           {allFields
@@ -933,7 +937,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                   visibleWhen: { ...visibleCondition, op: e.target.value as ComparisonOp },
                 }))
               }
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+              className={`${inputClassName}`}
             >
               <option value="eq">Equals</option>
               <option value="neq">Not Equal</option>
@@ -954,7 +958,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     visibleWhen: { ...visibleCondition, value: e.target.value },
                   }))
                 }
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               />
             )}
           </div>
@@ -1010,7 +1014,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 compute: op ? { op, args: declCompute?.args ?? [] } : undefined,
               }));
             }}
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           >
             <option value="">No formula</option>
             <option value="sum">Sum</option>
@@ -1033,7 +1037,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                   },
                 }))
               }
-              className="uie-input-base uie-input-sm uie-input-outlined text-xs font-mono"
+              className={`${inputClassName} font-mono`}
             />
           )}
         </div>
@@ -1077,7 +1081,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     masking: { ...n.masking, mode: e.target.value as MaskingExecutionMode | 'inherit' },
                   }))
                 }
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               >
                 <option value="inherit">Inherit Global</option>
                 <option value="fe">FE Masking</option>
@@ -1093,7 +1097,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     masking: { ...n.masking, strategy: e.target.value as MaskingStrategy },
                   }))
                 }
-                className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+                className={`${inputClassName}`}
               >
                 <option value="last4">Last 4</option>
                 <option value="first-last">First + Last</option>
@@ -1136,7 +1140,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 },
               }))
             }
-            className="uie-input-base uie-input-sm uie-input-outlined text-xs"
+            className={`${inputClassName}`}
           >
             <option value="inherit">Inherit Global Config</option>
             <option value="preserve-be">Preserve Exact BE Time</option>

@@ -14,6 +14,7 @@ import { EngineInput, EngineNumberInput } from '../primitives/EngineInput';
 import { StyledSelect } from '../primitives/StyledSelect';
 import { TemporalSegmentInput } from '../fields/temporal/TemporalSegmentInput';
 import { useI18n } from '../hooks/useI18n';
+import { useOptionalUIControl } from '../providers/UIControlProvider';
 
 const OPERATORS: Array<{ value: FilterOperator; label: string }> = [
   { value: 'contains', label: 'Contains' },
@@ -186,6 +187,8 @@ export const FilterDateInput: React.FC<{
   onChange: (nextVal: string) => void;
   id?: string;
 }> = memo(({ label, value, onChange, id }) => {
+  const controls = useOptionalUIControl();
+  const inputVariant = controls?.resolved.forms.inputVariant ?? 'outlined';
   const fieldNode = useMemo<FieldNode>(
     () => ({
       kind: 'field',
@@ -208,7 +211,7 @@ export const FilterDateInput: React.FC<{
       disabled={false}
       readOnly={false}
       hasError={false}
-      variantClass="uie-input-base uie-input-sm uie-input-outlined"
+      variantClass={`uie-input-base uie-input-sm uie-input-${inputVariant}`}
       inputId={id ?? `uie_flt_date_${label.replace(/\W+/g, '_')}`}
       compact
     />
@@ -223,6 +226,8 @@ export const FilterDateRangeInput: React.FC<{
   onChange: (next: { start?: string; end?: string }) => void;
   id?: string;
 }> = memo(({ label, start = '', end = '', onChange, id }) => {
+  const controls = useOptionalUIControl();
+  const inputVariant = controls?.resolved.forms.inputVariant ?? 'outlined';
   const fieldNode = useMemo<FieldNode>(
     () => ({
       kind: 'field',
@@ -252,7 +257,7 @@ export const FilterDateRangeInput: React.FC<{
       disabled={false}
       readOnly={false}
       hasError={false}
-      variantClass="uie-input-base uie-input-sm uie-input-outlined"
+      variantClass={`uie-input-base uie-input-sm uie-input-${inputVariant}`}
       inputId={id ?? `uie_flt_daterange_${label.replace(/\W+/g, '_')}`}
       compact
     />

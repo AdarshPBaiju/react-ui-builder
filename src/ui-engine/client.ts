@@ -52,6 +52,7 @@ export * from './react/overlays/ModalDialog';
 export * from './react/overlays/SideDrawer';
 export * from './react/auth/SignInPage';
 export * from './react/shell/AppShell';
+export * from './react/routing/engine-router';
 export * from './react/nav/EnterpriseNavProvider';
 export * from './react/nav/EnterpriseNavShell';
 export * from './studio/OptionsListEditor';

@@ -31,7 +31,7 @@ export type ShellLayoutType =
   | 'minimal-centered'
   | 'canvas-only';
 
-export type InputVariant = 'outlined' | 'filled' | 'underlined' | 'glass' | 'brutal';
+export type InputVariant = 'outlined' | 'filled' | 'underlined' | 'glass' | 'brutal' | 'dotted';
 export type InputSize = 'xs' | 'sm' | 'md' | 'lg';
 export type LabelPlacement = 'top' | 'left-inline' | 'floating' | 'hidden';
 export type CardSurface = 'elevated' | 'bordered' | 'glass' | 'flat' | 'brutal';

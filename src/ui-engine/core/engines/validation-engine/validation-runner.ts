@@ -150,10 +150,12 @@ export function validateSingleField(meta: FieldRuntimeMeta, values: Record<strin
   }
 
   if (!isEmpty(val) && rules) {
-    if (rules.min !== undefined && Number(val) < rules.min) {
+    const numericValue = typeof val === 'number' ? val : typeof val === 'string' && val.trim() !== '' ? Number(val) : Number.NaN;
+    const numericField = ['number', 'currency', 'slider', 'rating'].includes(field.type);
+    if (numericField && rules.min !== undefined && Number.isFinite(numericValue) && numericValue < rules.min) {
       pushIssue('MIN_VALUE', formatErrorMessage('MIN_VALUE', { label: field.label, min: rules.min }));
     }
-    if (rules.max !== undefined && Number(val) > rules.max) {
+    if (numericField && rules.max !== undefined && Number.isFinite(numericValue) && numericValue > rules.max) {
       pushIssue('MAX_VALUE', formatErrorMessage('MAX_VALUE', { label: field.label, max: rules.max }));
     }
     if (rules.minLength !== undefined && String(val).length < rules.minLength) {
@@ -183,7 +185,7 @@ export function validateSingleField(meta: FieldRuntimeMeta, values: Record<strin
           );
         }
       } catch {
-        // Ignore invalid regex patterns safely
+        pushIssue('INVALID_PATTERN_CONFIG', `Validation pattern for ${field.label} is invalid.`);
       }
     }
     if (rules.zod) {

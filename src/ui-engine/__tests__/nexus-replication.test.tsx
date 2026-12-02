@@ -99,7 +99,7 @@ describe('Independent Nexus & Yafei Pages + Engine Upgrades', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });
 
-  it('mounts NexusAppPage and YafeiCommandCenterPage independently outside UIControlDrawer & switches from Main Hub', () => {
+  it('mounts NexusAppPage and YafeiCommandCenterPage independently outside UIControlDrawer & switches from Main Hub', async () => {
     const { unmount } = render(<NexusAppPage />);
     expect(screen.getByText('Apex Cloud')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /UI Control/i })).not.toBeInTheDocument();
@@ -121,6 +121,6 @@ describe('Independent Nexus & Yafei Pages + Engine Upgrades', () => {
     // Main hub routes independently to Yafei
     render(<App initialRoute="main" />);
     fireEvent.click(screen.getByText('Yafei Hospital & ERP Center'));
-    expect(screen.getByText('HOSPITAL COMMAND CENTER')).toBeInTheDocument();
+    expect(await screen.findByText('HOSPITAL COMMAND CENTER')).toBeInTheDocument();
   });
 });

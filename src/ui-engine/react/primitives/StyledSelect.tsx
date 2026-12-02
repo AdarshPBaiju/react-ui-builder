@@ -4,6 +4,7 @@ import { useI18n } from '../hooks/useI18n';
 import { AnchoredPopover, isInsideFloatingPanel } from './AnchoredPopover';
 import { EngineButton } from './Button';
 import { EngineInput } from './EngineInput';
+import { useOptionalUIControl } from '../providers/UIControlProvider';
 
 export interface StyledSelectOption {
   value: string;
@@ -40,6 +41,8 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
   leadingIcon,
 }) => {
   const { t } = useI18n();
+  const controls = useOptionalUIControl();
+  const inputVariant = controls?.resolved.forms.inputVariant ?? 'outlined';
   const resolvedPlaceholder = placeholder ?? t('select.placeholder');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -136,7 +139,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
             return next;
           });
         }}
-        className={`uie-input-base ${heightCls} uie-input-outlined w-full min-w-0 flex items-center justify-between gap-2 text-left ${
+        className={`uie-input-base ${heightCls} uie-input-${inputVariant} w-full min-w-0 flex items-center justify-between gap-2 text-left ${
           open ? 'uie-focus-active' : ''
         }`}
       >

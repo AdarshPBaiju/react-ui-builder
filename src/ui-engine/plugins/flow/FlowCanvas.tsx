@@ -3,6 +3,7 @@ import { Maximize2, Play, Plus, Sparkles } from 'lucide-react';
 import { useUIControl } from '../../react/providers/UIControlProvider';
 import { Badge } from '../../react/primitives/BadgeAvatar';
 import { Button } from '../../react/primitives/Button';
+import { EngineInput } from '../../react/primitives/EngineInput';
 import { Card } from '../../react/primitives/SurfacePrimitives';
 
 export interface FlowNodeItem {
@@ -243,7 +244,7 @@ export const FlowCanvas: React.FC<{
             <div className="space-y-2.5 text-xs">
               <div>
                 <label className="block text-[var(--uie-text-secondary)] mb-1">Node Label</label>
-                <input
+                <EngineInput
                   type="text"
                   value={selectedNode.label}
                   onChange={(e) =>
@@ -251,7 +252,8 @@ export const FlowCanvas: React.FC<{
                       prev.map((n) => (n.id === selectedNode.id ? { ...n, label: e.target.value } : n))
                     )
                   }
-                  className="uie-input-base uie-input-outlined text-xs"
+                  size="sm"
+                  className="text-xs"
                 />
               </div>
               <div className="font-mono text-[11px] text-[var(--uie-text-muted)]">

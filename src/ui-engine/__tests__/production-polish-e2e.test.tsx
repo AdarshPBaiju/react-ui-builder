@@ -223,7 +223,7 @@ describe('Production Polish End-to-End Integration Suite', () => {
     expect(screen.getByLabelText('Jump to page')).toBeTruthy();
   }, 30000);
 
-  it('restores deep-linked URL route, quick filters, and table page across hard refreshes', () => {
+  it('restores deep-linked URL route, quick filters, and table page across hard refreshes', async () => {
     window.history.replaceState(
       null,
       '',
@@ -236,7 +236,7 @@ describe('Production Polish End-to-End Integration Suite', () => {
       </StrictMode>
     );
 
-    expect(screen.getByText('Active Inpatients')).toBeTruthy();
+    expect(await screen.findByText('Active Inpatients')).toBeTruthy();
     const page2Btn = screen.getByRole('button', { name: '2' });
     expect(page2Btn.getAttribute('aria-current')).toBe('page');
 
@@ -249,7 +249,7 @@ describe('Production Polish End-to-End Integration Suite', () => {
       </StrictMode>
     );
 
-    expect(screen.getByText(/Apex Cloud/i)).toBeTruthy();
+    expect(await screen.findByText(/Apex Cloud/i)).toBeTruthy();
   });
 
   it('supports standalone Normal List page and Navbar Multi-Language controller with live RTL & component translations', () => {

@@ -34,13 +34,19 @@ export const Breadcrumb: React.FC<{
 };
 
 export const SegmentedControl: React.FC<{
-  options: Array<{ label: string; value: string }>;
+  options: Array<{ label: string; value: string; disabled?: boolean; icon?: React.ReactNode }>;
   value: string;
   onChange: (val: string) => void;
-}> = ({ options, value, onChange }) => (
+  label?: string;
+  orientation?: 'horizontal' | 'vertical';
+  disabled?: boolean;
+  className?: string;
+}> = ({ options, value, onChange, label = 'View options', orientation = 'horizontal', disabled = false, className = '' }) => (
   <div
     role="radiogroup"
-    className="inline-flex p-0.5 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)]"
+    aria-label={label}
+    aria-orientation={orientation}
+    className={`inline-flex ${orientation === 'vertical' ? 'flex-col' : 'flex-row'} p-0.5 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)] ${className}`}
   >
     {options.map((opt) => {
       const active = opt.value === value;
@@ -49,14 +55,16 @@ export const SegmentedControl: React.FC<{
           key={opt.value}
           role="radio"
           aria-checked={active}
+          disabled={disabled || opt.disabled}
+          tabIndex={active ? 0 : -1}
           onClick={() => onChange(opt.value)}
-          className={`px-2.5 py-1 text-xs font-medium rounded-[calc(var(--uie-radius-sm)-2px)] transition-colors ${
+          className={`px-2.5 py-1 text-xs font-medium rounded-[calc(var(--uie-radius-sm)-2px)] transition-colors disabled:opacity-50 ${
             active
               ? 'bg-[var(--uie-bg-surface)] text-[var(--uie-text-primary)] shadow-[var(--uie-shadow-sm)]'
               : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)]'
           }`}
         >
-          {opt.label}
+          {opt.icon}{opt.label}
         </EngineButton>
       );
     })}

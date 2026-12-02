@@ -73,6 +73,8 @@ export const AdvancedSelectField: React.FC<
   const store = useMemo(() => new SelectStore(), []);
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 
+  useEffect(() => () => store.pager.destroy(), [store]);
+
   const isMulti = field.type === 'multi-select';
   const source: SelectSourceConfig = useMemo(
     () => field.selectSource ?? { driver: 'fe', options: field.options ?? [] },
@@ -155,7 +157,7 @@ export const AdvancedSelectField: React.FC<
   const loadRemoteFirstPage = useMemo(
     () => async () => {
       if (source.driver === 'fe' || !source.loader) return;
-      store.patch({ loading: true, error: null });
+      store.patch({ loading: true, loadingMore: false, error: null, items: [], hasMore: false, nextCursor: null, page: 1 });
       try {
         const res = await store.pager.fetchFirstPage(source.loader, {
           query: store.getSnapshot().query,
@@ -170,6 +172,8 @@ export const AdvancedSelectField: React.FC<
             nextCursor: res.nextCursor ?? null,
             page: 1,
           });
+        } else {
+          store.patch({ loading: false });
         }
       } catch (err: unknown) {
         store.patch({
@@ -191,9 +195,13 @@ export const AdvancedSelectField: React.FC<
       () => void loadRemoteFirstPage(),
       source.debounceMs ?? resolved.select.defaultDebounceMs
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      store.pager.abort();
+      store.patch({ loading: false, loadingMore: false });
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snap.open, snap.query, depJson, source.driver]);
+  }, [snap.open, snap.query, depJson, source.driver, source.loader, loadRemoteFirstPage, store]);
 
   // Infinite scroll sentinel
   useEffect(() => {

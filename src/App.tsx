@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Activity, ArrowRight, KeyRound, LayoutDashboard, SlidersHorizontal, Sparkles } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { Outlet, useNavigate, type DataRouter } from 'react-router-dom';
+import { Activity, ArrowRight, KeyRound, LayoutDashboard, SlidersHorizontal, Sparkles, ShoppingBag } from 'lucide-react';
 import { UIControlProvider } from './ui-engine/react/providers/UIControlProvider';
 import { readUrlQueryParam, updateUrlQueryParams } from './ui-engine/core/engines/table-engine/url-params';
+import { createEngineRouter, EngineLink, EngineRouteErrorBoundary, EngineRouterProvider, EngineScrollRestoration, type EngineRouteObject } from './ui-engine/react/routing/engine-router';
 import { uiControlConfig } from './ui-host/ui-control.config';
 import { SignInPage } from './ui-engine/react/auth/SignInPage';
 import { Button, EngineButton } from './ui-engine/react/primitives/Button';
@@ -12,32 +14,140 @@ import { NexusAppPage } from './demo/nexus/NexusAppPage';
 import { YafeiCommandCenterPage } from './demo/yafei/YafeiCommandCenterPage';
 import { PlatformDemoPage } from './demo/platform/PlatformDemoPage';
 import { ShowcaseAppPage } from './demo/showcase/ShowcaseAppPage';
+import { CommerceDemoPage } from './demo/commerce/CommerceDemoPage';
 
-export type TopRoute = 'main' | 'nexus' | 'yafei' | 'demo' | 'login' | 'showcase';
+export type TopRoute = 'main' | 'nexus' | 'yafei' | 'demo' | 'login' | 'showcase' | 'commerce';
 
-function readRouteFromUrl(): TopRoute {
-  if (typeof window === 'undefined') return 'main';
-  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  const appParam = readUrlQueryParam('app')?.toLowerCase();
-  const legacyPageParam = readUrlQueryParam('page')?.toLowerCase();
-  const queryRoute =
-    appParam ||
-    (legacyPageParam === 'nexus' ||
-    legacyPageParam === 'yafei' ||
-    legacyPageParam === 'demo' ||
-    legacyPageParam === 'login' ||
-    legacyPageParam === 'showcase' ||
-    legacyPageParam === 'main'
-      ? legacyPageParam
-      : '');
-  const target = queryRoute || hash;
-  if (target === 'nexus' || target.startsWith('nexus/')) return 'nexus';
-  if (target === 'yafei' || target.startsWith('yafei/')) return 'yafei';
-  if (target === 'demo' || target.startsWith('demo/')) return 'demo';
-  if (target === 'login' || target.startsWith('login/')) return 'login';
-  if (target === 'showcase' || target.startsWith('showcase/')) return 'showcase';
-  return 'main';
+const ROUTE_PATH: Record<TopRoute, string> = {
+  main: '/',
+  nexus: '/nexus',
+  yafei: '/yafei',
+  demo: '/demo',
+  login: '/login',
+  showcase: '/showcase',
+  commerce: '/commerce',
+};
+
+const TOP_ROUTES = new Set<TopRoute>(['main', 'nexus', 'yafei', 'demo', 'login', 'showcase', 'commerce']);
+
+function readLegacyRoute(): TopRoute | null {
+  if (typeof window === 'undefined') return null;
+  const hashSearch = window.location.hash.includes('?')
+    ? window.location.hash.slice(window.location.hash.indexOf('?') + 1)
+    : '';
+  const params = new URLSearchParams(window.location.search || hashSearch);
+  const value = (params.get('app') ?? params.get('page'))?.toLowerCase() as TopRoute | undefined;
+  return value && TOP_ROUTES.has(value) ? value : null;
 }
+
+const RootLayout: React.FC = () => <><EngineScrollRestoration /><Outlet /></>;
+
+function useTopRouteNavigation() {
+  const navigate = useNavigate();
+  return (route: TopRoute) => {
+    updateUrlQueryParams(
+      {
+        app: null,
+        page: null,
+        mod: route === 'yafei' ? readUrlQueryParam('mod') : null,
+        route: route === 'yafei' ? readUrlQueryParam('route') : null,
+        pf: route === 'yafei' ? readUrlQueryParam('pf') : null,
+        if: route === 'yafei' ? readUrlQueryParam('if') : null,
+        detail: route === 'yafei' || route === 'nexus' ? readUrlQueryParam('detail') : null,
+        nav: route === 'nexus' || route === 'demo' ? readUrlQueryParam('nav') : null,
+      },
+      { historyMode: 'replace' }
+    );
+    navigate(ROUTE_PATH[route]);
+  };
+}
+
+const MainPortalLauncherRoute: React.FC = () => {
+  const navigate = useTopRouteNavigation();
+  const routerNavigate = useNavigate();
+  useEffect(() => {
+    const legacyRoute = readLegacyRoute();
+    if (!legacyRoute) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('app') || params.has('page')) {
+      const hadAppRoute = params.has('app');
+      params.delete('app');
+      if (!hadAppRoute) params.delete('page');
+      const query = params.toString();
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+      );
+    }
+    routerNavigate(ROUTE_PATH[legacyRoute], { replace: true });
+  }, [routerNavigate]);
+  return <MainPortalLauncher onNavigate={navigate} />;
+};
+
+const NexusRoute: React.FC = () => {
+  const navigate = useTopRouteNavigation();
+  return <NexusAppPage onBackToMain={() => navigate('main')} />;
+};
+
+const YafeiRoute: React.FC = () => {
+  const navigate = useTopRouteNavigation();
+  return <YafeiCommandCenterPage onBackToMain={() => navigate('main')} />;
+};
+
+const PlatformDemoRoute: React.FC = () => {
+  const navigate = useTopRouteNavigation();
+  return <PlatformDemoPage onBackToMain={() => navigate('main')} />;
+};
+
+const ShowcaseRoute: React.FC = () => {
+  const navigate = useTopRouteNavigation();
+  return <ShowcaseAppPage onBackToMain={() => navigate('main')} />;
+};
+
+const CommerceRoute: React.FC = () => {
+  const navigate = useTopRouteNavigation();
+  return <CommerceDemoPage onBackToMain={() => navigate('main')} />;
+};
+
+const LoginRoute: React.FC = () => {
+  const navigate = useNavigate();
+  return (
+    <UIControlProvider config={uiControlConfig} scope="root">
+      <SignInPage onBack={() => navigate('/')} backLabel="Apps Hub" onAuthenticate={() => navigate('/yafei')} />
+    </UIControlProvider>
+  );
+};
+
+const NotFoundRoute: React.FC = () => (
+  <main data-uie-root className="min-h-[60vh] grid place-items-center p-6">
+    <section className="max-w-md space-y-3 text-center">
+      <h1 className="text-xl font-semibold">This workspace route does not exist.</h1>
+      <EngineLink to="/" className="inline-flex min-h-11 items-center rounded-[var(--uie-radius-sm)] bg-[var(--uie-accent-primary)] px-4 text-sm font-semibold text-[var(--uie-on-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--uie-accent-primary)]">Return to the app hub</EngineLink>
+    </section>
+  </main>
+);
+
+export const appRouteTree: EngineRouteObject[] = [
+  {
+    id: 'application',
+    path: '/',
+    Component: RootLayout,
+    ErrorBoundary: EngineRouteErrorBoundary,
+    handle: { breadcrumb: 'Workspace' },
+    children: [
+      { id: 'home', index: true, Component: MainPortalLauncherRoute, handle: { title: 'Application hub', navItemId: 'home', breadcrumb: 'Home' } },
+      { id: 'nexus', path: 'nexus/*', Component: NexusRoute, handle: { title: 'Apex Cloud', navItemId: 'nexus', breadcrumb: 'Apex Cloud' } },
+      { id: 'yafei', path: 'yafei/*', Component: YafeiRoute, handle: { title: 'Yafei Hospital & ERP', navItemId: 'yafei', breadcrumb: 'Yafei ERP' } },
+      { id: 'demo', path: 'demo/*', Component: PlatformDemoRoute, handle: { title: 'Platform Studio', navItemId: 'demo', breadcrumb: 'Platform Studio' } },
+      { id: 'login', path: 'login', Component: LoginRoute, handle: { title: 'Sign in', breadcrumb: 'Sign in' } },
+      { id: 'showcase-index', path: 'showcase', Component: ShowcaseRoute, handle: { title: 'Vanguard ERP 360', navItemId: 'showcase', breadcrumb: 'Vanguard ERP 360' } },
+      { id: 'showcase-suite', path: 'showcase/:suiteId', Component: ShowcaseRoute, handle: { title: 'Vanguard ERP 360', navItemId: 'showcase', breadcrumb: 'Vanguard suite' } },
+      { id: 'commerce', path: 'commerce', Component: CommerceRoute, handle: { title: 'Form & Field Commerce', breadcrumb: 'Commerce' } },
+      { id: 'not-found', path: '*', Component: NotFoundRoute, handle: { title: 'Not found', breadcrumb: 'Not found' } },
+    ],
+  },
+];
 
 const MainPortalLauncher: React.FC<{ onNavigate: (route: TopRoute) => void }> = ({ onNavigate }) => (
   <UIControlProvider config={uiControlConfig} scope="root">
@@ -81,6 +191,9 @@ const MainPortalLauncher: React.FC<{ onNavigate: (route: TopRoute) => void }> = 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          <EngineButton onClick={() => onNavigate('commerce')} className="group text-left p-6 rounded-[var(--uie-radius-lg)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:border-[var(--uie-accent-primary)] hover:shadow-[var(--uie-shadow-md)] transition-colors flex flex-col justify-between gap-5 md:col-span-2">
+            <div className="space-y-3"><div className="flex items-center justify-between"><span className="w-10 h-10 rounded-[var(--uie-radius-md)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] flex items-center justify-center"><ShoppingBag className="w-5 h-5" /></span><Badge tone="primary">Commerce experience</Badge></div><h2 className="text-lg font-bold">Form &amp; Field — Commerce Showcase</h2><p className="text-xs text-[var(--uie-text-secondary)] leading-relaxed">A responsive retail journey with live product search, collection filters, wishlist, quantity controls, cart drawer, empty states, accessible actions, and token-driven components.</p></div><div className="flex justify-between pt-3 border-t border-[var(--uie-border-subtle)] text-xs font-semibold text-[var(--uie-accent-primary)]"><span>Launch #/commerce</span><ArrowRight className="w-4 h-4"/></div>
+          </EngineButton>
           {/* Card 1: Nexus / Apex Cloud */}
           <EngineButton
             onClick={() => onNavigate('nexus')}
@@ -211,62 +324,13 @@ const MainPortalLauncher: React.FC<{ onNavigate: (route: TopRoute) => void }> = 
 );
 
 export function App({ initialRoute }: { initialRoute?: TopRoute }) {
-  const [route, setRoute] = useState<TopRoute>(() => initialRoute ?? readRouteFromUrl());
-
-  useEffect(() => {
-    if (initialRoute) return;
-    const onUrl = () => setRoute(readRouteFromUrl());
-    window.addEventListener('hashchange', onUrl);
-    window.addEventListener('popstate', onUrl);
-    return () => {
-      window.removeEventListener('hashchange', onUrl);
-      window.removeEventListener('popstate', onUrl);
-    };
-  }, [initialRoute]);
-
-  const navigate = (next: TopRoute) => {
-    setRoute(next);
-    if (typeof window !== 'undefined') {
-      updateUrlQueryParams(
-        {
-          app: next === 'main' ? null : next,
-          page: null,
-          mod: next === 'yafei' ? readUrlQueryParam('mod') : null,
-          route: next === 'yafei' ? readUrlQueryParam('route') : null,
-          pf: next === 'yafei' ? readUrlQueryParam('pf') : null,
-          if: next === 'yafei' ? readUrlQueryParam('if') : null,
-          detail: next === 'yafei' || next === 'nexus' ? readUrlQueryParam('detail') : null,
-          nav: next === 'nexus' || next === 'demo' ? readUrlQueryParam('nav') : null,
-        },
-        { historyMode: 'push', hash: next === 'main' ? '#/' : `#/${next}` }
-      );
-    }
-  };
-
-  if (route === 'nexus') {
-    return <NexusAppPage onBackToMain={() => navigate('main')} />;
+  const routerRef = useRef<DataRouter | null>(null);
+  if (!routerRef.current) {
+    routerRef.current = initialRoute
+      ? createEngineRouter(appRouteTree, { strategy: 'memory', initialEntries: [ROUTE_PATH[initialRoute]] })
+      : createEngineRouter(appRouteTree, { strategy: 'hash' });
   }
-  if (route === 'yafei') {
-    return <YafeiCommandCenterPage onBackToMain={() => navigate('main')} />;
-  }
-  if (route === 'login') {
-    return (
-      <UIControlProvider config={uiControlConfig} scope="root">
-        <SignInPage
-          onBack={() => navigate('main')}
-          backLabel="Apps Hub"
-          onAuthenticate={() => navigate('yafei')}
-        />
-      </UIControlProvider>
-    );
-  }
-  if (route === 'demo') {
-    return <PlatformDemoPage onBackToMain={() => navigate('main')} />;
-  }
-  if (route === 'showcase') {
-    return <ShowcaseAppPage onBackToMain={() => navigate('main')} />;
-  }
-  return <MainPortalLauncher onNavigate={navigate} />;
+  return <EngineRouterProvider router={routerRef.current} />;
 }
 
 export default App;

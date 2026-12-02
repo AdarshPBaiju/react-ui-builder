@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Clock, MessageSquare, X } from 'lucide-react';
 import { Badge } from '../../react/primitives/BadgeAvatar';
 import { Button } from '../../react/primitives/Button';
+import { EngineInput } from '../../react/primitives/EngineInput';
 
 export interface ApprovalStep {
   id: string;
@@ -71,12 +72,13 @@ export const ActivityFeed: React.FC<{
   return (
     <div className="space-y-3 text-xs">
       <div className="flex gap-2">
-        <input
+        <EngineInput
           type="text"
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           placeholder="Add comment or @mention…"
-          className="uie-input-base uie-input-outlined text-xs flex-1"
+          size="sm"
+          className="text-xs flex-1"
         />
         <Button
           size="sm"

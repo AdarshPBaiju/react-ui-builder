@@ -26,9 +26,11 @@ export class CancelDedupeController {
     return controller.signal;
   }
 
-  releaseCancelKey(cancelKey?: string) {
+  releaseCancelKey(cancelKey?: string, signal?: AbortSignal) {
     if (cancelKey) {
-      this.keyedControllers.delete(cancelKey);
+      const current = this.keyedControllers.get(cancelKey);
+      // A superseded request must not release the controller registered by its successor.
+      if (!signal || current?.signal === signal) this.keyedControllers.delete(cancelKey);
     }
   }
 

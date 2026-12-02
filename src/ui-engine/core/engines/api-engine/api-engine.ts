@@ -56,7 +56,27 @@ export class ApiEngine {
   async request<TResponse = unknown, TData = unknown>(options: ApiRequestOptions<TData>): Promise<TResponse> {
     const method = (options.method ?? 'GET').toUpperCase() as NonNullable<ApiRequestOptions['method']>;
     const client = this.clients.getClient(options.client ?? 'default');
-    const cacheKey = `${method}:${options.url}:${JSON.stringify(options.params ?? {})}`;
+    // A response belongs to a client and representation, not only a URL. Include
+    // request identity so auth/tenant headers and binary response types cannot
+    // leak through either the cache or concurrent GET deduplication.
+    const stable = (value: unknown): string => {
+      if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+      if (value && typeof value === 'object') {
+        return `{${Object.keys(value as Record<string, unknown>).sort().map((key) => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`;
+      }
+      return JSON.stringify(value) ?? 'undefined';
+    };
+    const identity = {
+      client: options.client ?? 'default',
+      method,
+      url: options.url,
+      params: options.params ?? {},
+      headers: options.headers ?? {},
+      responseType: options.responseType ?? 'json',
+      skipAuth: Boolean(options.skipAuth),
+      tags: [...(options.tags ?? [])].sort(),
+    };
+    const cacheKey = stable(identity);
     const fieldsProjected = Array.isArray(options.params?.fields)
       ? (options.params.fields as string[])
       : undefined;
@@ -88,6 +108,8 @@ export class ApiEngine {
     }
 
     const execute = async (): Promise<TResponse> => {
+      const requestTags = options.tags ?? [];
+      const tagVersions = this.cache.getTagVersions(requestTags);
       const signal = this.cancelDedupe.acquireSignal(options.cancelKey, options.signal);
       const idempotencyKey =
         options.idempotent || (method !== 'GET' && method !== 'DELETE')
@@ -125,7 +147,7 @@ export class ApiEngine {
 
           const res = await client.request<TResponse>(reqConfig);
           this.retryBreaker.recordSuccess(options.url);
-          this.cancelDedupe.releaseCancelKey(options.cancelKey);
+          this.cancelDedupe.releaseCancelKey(options.cancelKey, signal);
 
           let finalData = res.data;
           let cacheState: ApiWaterfallEntry['cacheState'] = 'MISS';
@@ -134,13 +156,13 @@ export class ApiEngine {
             finalData = cachedMeta.entry.data;
             this.cache.touch(cacheKey);
             cacheState = 'STALE';
-          } else if (method === 'GET' && this.config.cache.enabled) {
+          } else if (method === 'GET' && this.config.cache.enabled && this.cache.areTagVersionsCurrent(tagVersions)) {
             const etag = res.headers?.etag as string | undefined;
             this.cache.set(
               cacheKey,
               finalData,
               options.staleTimeMs ?? this.config.cache.defaultStaleTimeMs,
-              options.tags ?? [],
+              requestTags,
               etag
             );
           }
@@ -186,13 +208,13 @@ export class ApiEngine {
             continue;
           }
 
-          this.cancelDedupe.releaseCancelKey(options.cancelKey);
+          this.cancelDedupe.releaseCancelKey(options.cancelKey, signal);
           throw normalized;
         }
       }
     };
 
-    if (method === 'GET' && options.dedupe !== false) {
+    if (method === 'GET' && options.dedupe !== false && !options.signal && !options.cancelKey) {
       return this.cancelDedupe.dedupeGet(cacheKey, execute);
     }
     return execute();

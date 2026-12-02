@@ -45,8 +45,8 @@ export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
   const [scanText, setScanText] = useState('');
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2 pb-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:items-center">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {title && (
           <span className="text-sm font-bold text-[var(--uie-text-primary)]">{title}</span>
         )}
@@ -95,9 +95,9 @@ export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className={`grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 ${enableQuickScanBar && onQuickScanSubmit ? 'xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_auto]' : 'xl:grid-cols-[minmax(0,1fr)_auto]'}`}>
         {enableQuickScanBar && onQuickScanSubmit && (
-          <div className="inline-flex items-center gap-1">
+          <div className="min-w-0">
             <EngineInput
               size="xs"
               type="text"
@@ -113,57 +113,61 @@ export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
                   setScanText('');
                 }
               }}
-              className="w-44"
+              className="w-full"
             />
           </div>
         )}
 
-        <EngineInput
-          size="xs"
-          type="text"
-          aria-label="Search grid rows"
-          placeholder="Search grid..."
-          leadingIcon={<Search className="w-3 h-3" />}
-          value={searchQuery}
-          onChange={(e) => onChangeSearch(e.target.value)}
-          className="w-36"
-        />
-
-        {canUndo && onUndo && (
-          <Button
+        <div className="min-w-0">
+          <EngineInput
             size="xs"
-            variant="ghost"
-            intent="neutral"
-            leftIcon={<Undo2 className="w-3.5 h-3.5" />}
-            onClick={onUndo}
-          >
-            Undo
-          </Button>
-        )}
+            type="text"
+            aria-label="Search grid rows"
+            placeholder="Search grid..."
+            leadingIcon={<Search className="w-3 h-3" />}
+            value={searchQuery}
+            onChange={(e) => onChangeSearch(e.target.value)}
+            className="w-full"
+          />
+        </div>
 
-        {onCopyTsv && (
-          <Button
-            size="xs"
-            variant="outline"
-            intent="neutral"
-            leftIcon={<Download className="w-3.5 h-3.5" />}
-            onClick={onCopyTsv}
-          >
-            Copy TSV
-          </Button>
-        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:col-span-2 xl:col-span-1">
+          {canUndo && onUndo && (
+            <Button
+              size="xs"
+              variant="ghost"
+              intent="neutral"
+              leftIcon={<Undo2 className="w-3.5 h-3.5" />}
+              onClick={onUndo}
+            >
+              Undo
+            </Button>
+          )}
 
-        {allowAddRow && (
-          <Button
-            size="xs"
-            variant="soft"
-            intent="primary"
-            leftIcon={<Plus className="w-3.5 h-3.5" />}
-            onClick={onAddRow}
-          >
-            Add Row
-          </Button>
-        )}
+          {onCopyTsv && (
+            <Button
+              size="xs"
+              variant="outline"
+              intent="neutral"
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={onCopyTsv}
+            >
+              Copy TSV
+            </Button>
+          )}
+
+          {allowAddRow && (
+            <Button
+              size="xs"
+              variant="soft"
+              intent="primary"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={onAddRow}
+            >
+              Add Row
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

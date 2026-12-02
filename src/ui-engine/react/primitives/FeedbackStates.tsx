@@ -93,20 +93,16 @@ export const Alert: React.FC<AlertProps> = ({
   onDismiss,
   className = '',
 }) => {
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    if (!persistDismissKey) return false;
-    if (sessionDismissedAlertKeys.has(persistDismissKey)) return true;
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage?.getItem?.(`uie_alert_dismissed_${persistDismissKey}`) === '1';
-    } catch {
-      return false;
-    }
+  const [dismissedKey, setDismissedKey] = useState<string | null>(() => {
+    if (!persistDismissKey) return null;
+    if (sessionDismissedAlertKeys.has(persistDismissKey)) return persistDismissKey;
+    try { return window.localStorage?.getItem?.(`uie_alert_dismissed_${persistDismissKey}`) === '1' ? persistDismissKey : null; } catch { return null; }
   });
+  const dismissed = Boolean(persistDismissKey ? dismissedKey === persistDismissKey : dismissedKey === '__session__');
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const handleDismiss = () => {
-    setDismissed(true);
+    setDismissedKey(persistDismissKey ?? '__session__');
     if (persistDismissKey) {
       sessionDismissedAlertKeys.add(persistDismissKey);
       if (typeof window !== 'undefined') {
@@ -245,13 +241,18 @@ export const EmptyState: React.FC<{
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
-}> = ({ title, description, actionLabel, onAction }) => (
-  <div className="flex flex-col items-center justify-center text-center py-10 px-4 rounded-[var(--uie-radius-md)] border border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)]">
-    <Info className="w-7 h-7 text-[var(--uie-text-muted)] mb-2" />
+  icon?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+  compact?: boolean;
+}> = ({ title, description, actionLabel, onAction, icon, action, className = '', compact = false }) => (
+  <div className={`flex flex-col items-center justify-center text-center ${compact ? 'py-5' : 'py-10'} px-4 rounded-[var(--uie-radius-md)] border border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)] ${className}`}>
+    {icon ?? <Info className="w-7 h-7 text-[var(--uie-text-muted)] mb-2" />}
     <div className="text-sm font-semibold text-[var(--uie-text-primary)]">{title}</div>
     {description && (
       <p className="text-xs text-[var(--uie-text-secondary)] mt-1 max-w-md">{description}</p>
     )}
+    {action}
     {actionLabel && onAction && (
       <Button size="sm" className="mt-3" onClick={onAction}>
         {actionLabel}
@@ -269,19 +270,21 @@ export const PermissionDeniedState: React.FC<{ message?: string }> = ({
   </div>
 );
 
-export const ProgressBar: React.FC<{ value: number; label?: string }> = ({ value, label }) => {
-  const pct = Math.min(100, Math.max(0, value));
+export const ProgressBar: React.FC<{ value: number; label?: string; min?: number; max?: number; className?: string; barClassName?: string; formatValue?: (value: number) => React.ReactNode; ariaLabel?: string }> = ({ value, label, min = 0, max = 100, className = '', barClassName = '', formatValue = (n) => `${Math.round(n)}%`, ariaLabel }) => {
+  const safeMax = Number.isFinite(max) && max > min ? max : min + 1;
+  const safeValue = Number.isFinite(value) ? value : min;
+  const pct = Math.min(100, Math.max(0, ((safeValue - min) / (safeMax - min)) * 100));
   return (
     <div className="w-full space-y-1">
       {label && (
         <div className="flex justify-between text-xs text-[var(--uie-text-secondary)]">
           <span>{label}</span>
-          <span className="font-mono">{pct}%</span>
+          <span className="font-mono">{formatValue(safeValue)}</span>
         </div>
       )}
-      <div className="w-full h-2 rounded-full overflow-hidden bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)]">
+      <div role="progressbar" aria-label={ariaLabel ?? label} aria-valuemin={min} aria-valuemax={safeMax} aria-valuenow={Math.min(safeMax, Math.max(min, safeValue))} className={`w-full h-2 rounded-full overflow-hidden bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)] ${className}`}>
         <div
-          className="h-full transition-all duration-150 bg-[var(--uie-accent-primary)]"
+          className={`h-full transition-[width] duration-150 bg-[var(--uie-accent-primary)] ${barClassName}`}
           style={{ width: `${pct}%` }}
         />
       </div>

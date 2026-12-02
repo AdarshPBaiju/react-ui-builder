@@ -146,7 +146,7 @@ export const ShowcasePageHeader: React.FC<{
             <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--uie-text-muted)] mr-1">
               Inputs:
             </span>
-            {(['filled', 'outlined', 'underlined', 'glass', 'brutal'] as InputVariant[]).map((v) => (
+            {(['filled', 'outlined', 'underlined', 'glass', 'brutal', 'dotted'] as InputVariant[]).map((v) => (
               <EngineButton
                 key={v}
                 onClick={() => updateRuntimeConfig({ forms: { inputVariant: v } })}
