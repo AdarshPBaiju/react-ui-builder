@@ -15,8 +15,9 @@ import { YafeiCommandCenterPage } from './demo/yafei/YafeiCommandCenterPage';
 import { PlatformDemoPage } from './demo/platform/PlatformDemoPage';
 import { ShowcaseAppPage } from './demo/showcase/ShowcaseAppPage';
 import { CommerceDemoPage } from './demo/commerce/CommerceDemoPage';
+import { EngineCapabilitiesApp } from './demo/engine/EngineCapabilitiesApp';
 
-export type TopRoute = 'main' | 'nexus' | 'yafei' | 'demo' | 'login' | 'showcase' | 'commerce';
+export type TopRoute = 'main' | 'nexus' | 'yafei' | 'demo' | 'login' | 'showcase' | 'commerce' | 'engine';
 
 const ROUTE_PATH: Record<TopRoute, string> = {
   main: '/',
@@ -26,9 +27,10 @@ const ROUTE_PATH: Record<TopRoute, string> = {
   login: '/login',
   showcase: '/showcase',
   commerce: '/commerce',
+  engine: '/engine',
 };
 
-const TOP_ROUTES = new Set<TopRoute>(['main', 'nexus', 'yafei', 'demo', 'login', 'showcase', 'commerce']);
+const TOP_ROUTES = new Set<TopRoute>(['main', 'nexus', 'yafei', 'demo', 'login', 'showcase', 'commerce', 'engine']);
 
 function readLegacyRoute(): TopRoute | null {
   if (typeof window === 'undefined') return null;
@@ -110,6 +112,11 @@ const CommerceRoute: React.FC = () => {
   return <CommerceDemoPage onBackToMain={() => navigate('main')} />;
 };
 
+const EngineRoute: React.FC = () => {
+  const navigate = useTopRouteNavigation();
+  return <EngineCapabilitiesApp onBackToMain={() => navigate('main')} />;
+};
+
 const LoginRoute: React.FC = () => {
   const navigate = useNavigate();
   return (
@@ -144,6 +151,7 @@ export const appRouteTree: EngineRouteObject[] = [
       { id: 'showcase-index', path: 'showcase', Component: ShowcaseRoute, handle: { title: 'Vanguard ERP 360', navItemId: 'showcase', breadcrumb: 'Vanguard ERP 360' } },
       { id: 'showcase-suite', path: 'showcase/:suiteId', Component: ShowcaseRoute, handle: { title: 'Vanguard ERP 360', navItemId: 'showcase', breadcrumb: 'Vanguard suite' } },
       { id: 'commerce', path: 'commerce', Component: CommerceRoute, handle: { title: 'Form & Field Commerce', breadcrumb: 'Commerce' } },
+      { id: 'engine', path: 'engine', Component: EngineRoute, handle: { title: 'UI Engine Playground', navItemId: 'engine', breadcrumb: 'Engine Playground' } },
       { id: 'not-found', path: '*', Component: NotFoundRoute, handle: { title: 'Not found', breadcrumb: 'Not found' } },
     ],
   },
@@ -316,6 +324,21 @@ const MainPortalLauncher: React.FC<{ onNavigate: (route: TopRoute) => void }> = 
               <span>Launch #/showcase</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
+          </EngineButton>
+
+          <EngineButton
+            onClick={() => onNavigate('engine')}
+            className="group text-left p-6 rounded-[var(--uie-radius-lg)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:border-[var(--uie-accent-primary)] hover:shadow-[var(--uie-shadow-md)] transition-all flex flex-col justify-between gap-4 md:col-span-2"
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="w-10 h-10 rounded-[var(--uie-radius-md)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] flex items-center justify-center"><SlidersHorizontal className="w-5 h-5" /></span>
+                <Badge tone="primary">UI Engine · Live Playground</Badge>
+              </div>
+              <h2 className="text-lg font-bold">UI Engine Capabilities &amp; Control Panel</h2>
+              <p className="text-xs text-[var(--uie-text-secondary)] leading-relaxed">A focused standalone app for the default navigation shell, schema driven table, responsive layout, skeleton states and resizable, repositionable drawers. Tune developer options live in the control panel.</p>
+            </div>
+            <div className="flex items-center justify-between pt-3 border-t border-[var(--uie-border-subtle)] text-xs font-semibold text-[var(--uie-accent-primary)]"><span>Launch #/engine</span><ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" /></div>
           </EngineButton>
         </div>
       </main>

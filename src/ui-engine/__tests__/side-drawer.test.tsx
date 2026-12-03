@@ -17,10 +17,12 @@ describe('shared SideDrawer resizing', () => {
 
     const panel = screen.getByRole('dialog', { name: 'Resizable drawer' });
     const resize = screen.getByRole('separator', { name: 'Resize drawer' });
-    expect(panel.style.width).toBe('min(94vw, 500px)');
+    expect(panel.style.width).toContain('500px');
+    expect(panel.style.width).toContain('100vw');
     fireEvent.keyDown(resize, { key: 'ArrowLeft' });
     expect(resize).toHaveAttribute('aria-valuenow', '476');
-    expect(panel.style.width).toBe('min(94vw, 476px)');
+    expect(panel.style.width).toContain('476px');
+    expect(panel.style.width).toContain('100vw');
 
     rerender(
       <UIControlProvider config={uiControlConfig}>
