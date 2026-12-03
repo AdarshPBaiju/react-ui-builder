@@ -419,7 +419,7 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
           disabled={isLocked}
           aria-pressed={!isOn}
           onClick={() => isOn && initiateTransition('off')}
-          className={`px-3 py-1 rounded-[var(--uie-radius-pill)] text-xs font-semibold transition-all ${
+          className={`px-3 py-1 rounded-[var(--uie-radius-pill)] text-xs font-semibold transition-colors transition-shadow duration-150 ${
             !isOn
               ? 'bg-[var(--uie-bg-surface)] text-[var(--uie-text-primary)] shadow-sm'
               : 'text-[var(--uie-text-muted)] hover:text-[var(--uie-text-primary)]'
@@ -431,7 +431,7 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
           disabled={isLocked}
           aria-pressed={isOn}
           onClick={() => !isOn && initiateTransition('on')}
-          className={`px-3 py-1 rounded-[var(--uie-radius-pill)] text-xs font-semibold transition-all ${
+          className={`px-3 py-1 rounded-[var(--uie-radius-pill)] text-xs font-semibold transition-colors transition-shadow duration-150 ${
             isOn
               ? `${INTENT_BG[intent]} text-[var(--uie-on-accent)] shadow-sm`
               : 'text-[var(--uie-text-muted)] hover:text-[var(--uie-text-primary)]'
@@ -536,8 +536,8 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
         {holdProgress > 0 && (
           <span
             aria-hidden="true"
-            style={{ width: `${Math.round(holdProgress * 100)}%` }}
-            className="absolute inset-y-0 left-0 rounded-full bg-white/35 pointer-events-none transition-[width] duration-75"
+            style={{ transform: `scaleX(${Math.round(holdProgress * 100) / 100})` }}
+            className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-white/35 pointer-events-none transition-transform duration-75 rtl:origin-right"
           />
         )}
 

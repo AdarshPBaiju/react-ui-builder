@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Barcode, Download, Filter, Plus, Search, Undo2 } from 'lucide-react';
+import { Barcode, Download, FileDown, Filter, Plus, Search, Undo2 } from 'lucide-react';
 import { Button, EngineButton } from '../primitives/Button';
 import { EngineInput } from '../primitives/EngineInput';
 
@@ -22,6 +22,7 @@ export interface TableFormToolbarProps {
   onAddRow: () => void;
   onUndo?: () => void;
   onCopyTsv?: () => void;
+  onDownloadTemplate?: () => void;
 }
 
 export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
@@ -41,11 +42,12 @@ export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
   onAddRow,
   onUndo,
   onCopyTsv,
+  onDownloadTemplate,
 }) => {
   const [scanText, setScanText] = useState('');
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-2 pb-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:items-center">
+    <div className="grid min-w-0 grid-cols-1 gap-2.5 pb-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:items-center">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {title && (
           <span className="text-sm font-bold text-[var(--uie-text-primary)]">{title}</span>
@@ -95,7 +97,7 @@ export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
         )}
       </div>
 
-      <div className={`grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 ${enableQuickScanBar && onQuickScanSubmit ? 'xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_auto]' : 'xl:grid-cols-[minmax(0,1fr)_auto]'}`}>
+      <div className={`grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 ${enableQuickScanBar && onQuickScanSubmit ? 'xl:grid-cols-[minmax(180px,0.8fr)_minmax(200px,1fr)_auto]' : 'xl:grid-cols-[minmax(220px,1fr)_auto]'}`}>
         {enableQuickScanBar && onQuickScanSubmit && (
           <div className="min-w-0">
             <EngineInput
@@ -131,7 +133,7 @@ export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
           />
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:col-span-2 xl:col-span-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:col-span-2 xl:col-span-1 xl:justify-end">
           {canUndo && onUndo && (
             <Button
               size="xs"
@@ -153,6 +155,18 @@ export const TableFormToolbar: React.FC<TableFormToolbarProps> = ({
               onClick={onCopyTsv}
             >
               Copy TSV
+            </Button>
+          )}
+
+          {onDownloadTemplate && (
+            <Button
+              size="xs"
+              variant="outline"
+              intent="neutral"
+              leftIcon={<FileDown className="w-3.5 h-3.5" />}
+              onClick={onDownloadTemplate}
+            >
+              Download Template
             </Button>
           )}
 

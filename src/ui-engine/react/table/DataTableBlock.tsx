@@ -1,4 +1,4 @@
-import { Fragment, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Children, isValidElement, Fragment, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -7,6 +7,7 @@ import {
   Bookmark,
   BookmarkPlus,
   Check,
+  ClipboardCopy,
   ChevronDown,
   ChevronRight,
   Columns3,
@@ -17,6 +18,8 @@ import {
   GripVertical,
   History,
   Inbox,
+  Mail,
+  FileText,
   Pencil,
   Pin,
   Plus,
@@ -25,6 +28,8 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
+  Upload,
+  UsersRound,
   X,
 } from 'lucide-react';
 import type {
@@ -387,6 +392,7 @@ interface MemoizedDataRowProps<TRow extends Record<string, unknown>> {
   rowActions?: TableSchema<TRow>['rowActions'];
   rowActionsLayout?: TableSchema<TRow>['rowActionsLayout'];
   rowDetail?: TableSchema<TRow>['rowDetail'];
+  checkboxAppearance?: TableSchema<TRow>['checkboxAppearance'];
   renderCell: (col: ColumnSchema<TRow>, row: TRow) => React.ReactNode;
   onToggleSelect: (rowId: string) => void;
   onToggleExpand: (rowId: string) => void;
@@ -411,6 +417,7 @@ const DataTableDesktopRow = memo(function DataTableDesktopRow<TRow extends Recor
   rowActions,
   rowActionsLayout,
   rowDetail,
+  checkboxAppearance,
   renderCell,
   onToggleSelect,
   onToggleExpand,
@@ -460,6 +467,7 @@ const DataTableDesktopRow = memo(function DataTableDesktopRow<TRow extends Recor
                 checked={selected}
                 ariaLabel={`Select row ${id}`}
                 onChange={() => onToggleSelect(id)}
+                appearance={checkboxAppearance}
               />
             </div>
           </td>
@@ -495,7 +503,7 @@ const DataTableDesktopRow = memo(function DataTableDesktopRow<TRow extends Recor
           const widthStyle: React.CSSProperties | undefined = customW
             ? { width: `${customW}px`, minWidth: `${customW}px`, maxWidth: `${customW}px` }
             : col.width
-              ? { width: `${col.width}px` }
+              ? { width: `${col.width}px`, minWidth: col.minWidth ? `${col.minWidth}px` : undefined }
               : col.minWidth
                 ? { minWidth: `${col.minWidth}px` }
                 : undefined;
@@ -520,6 +528,7 @@ const DataTableDesktopRow = memo(function DataTableDesktopRow<TRow extends Recor
           return (
             <td
               key={col.id}
+              data-column-id={col.id}
               data-pinned={isLeft ? 'left' : isRight ? 'right' : undefined}
               style={pinStyle}
               className={`${cellPad} ${alignCls} text-[var(--uie-text-primary)] ${
@@ -561,6 +570,10 @@ const DataTableDesktopRow = memo(function DataTableDesktopRow<TRow extends Recor
                 const iconNode =
                   act.icon === 'edit' ? (
                     <Pencil className="w-3.5 h-3.5" />
+                  ) : act.icon === 'mail' ? (
+                    <Mail className="w-3.5 h-3.5" />
+                  ) : act.icon === 'document' ? (
+                    <FileText className="w-3.5 h-3.5" />
                   ) : act.icon === 'delete' || act.intent === 'danger' ? (
                     <Trash2 className="w-3.5 h-3.5" />
                   ) : (
@@ -634,6 +647,57 @@ const DataTableDesktopRow = memo(function DataTableDesktopRow<TRow extends Recor
   );
 }) as <TRow extends Record<string, unknown>>(props: MemoizedDataRowProps<TRow>) => React.ReactElement;
 
+/** Sort actual controls, preserving keyboard order as well as visual order. */
+function TableToolbarItems({ order = [], primaryItems, availableWidth, children, className }: {
+  order?: string[]; primaryItems?: string[]; availableWidth: number;
+  children: React.ReactNode; className: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const compact = Boolean(primaryItems && availableWidth < 1080);
+  const itemId = (item: React.ReactNode) => isValidElement<{ 'data-toolbar-item'?: string }>(item)
+    ? item.props['data-toolbar-item'] ?? '' : '';
+  const rank = (item: React.ReactNode) => {
+    const index = order.indexOf(itemId(item));
+    return index < 0 ? order.length : index;
+  };
+  const items = Children.toArray(children).sort((a, b) => rank(a) - rank(b));
+  const secondary = compact ? items.filter(item => !primaryItems!.includes(itemId(item))) : [];
+  useEffect(() => { if (!compact) setOpen(false); }, [compact]);
+  useEffect(() => {
+    if (!open) return;
+    const focusTimer = window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>('button')?.focus(), 50);
+    const dismiss = (event: PointerEvent) => {
+      if (!anchorRef.current?.contains(event.target as Node) && !isInsideFloatingPanel(event.target)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        anchorRef.current?.querySelector('button')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  return <div className={className}>
+    {compact ? items.filter(item => primaryItems!.includes(itemId(item))) : items}
+    {secondary.length > 0 && <div ref={anchorRef}>
+      <Button size="sm" variant="outline" intent="neutral" aria-expanded={open} aria-haspopup="dialog"
+        rightIcon={<ChevronDown className="w-3 h-3" />} onClick={() => setOpen(value => !value)}>More</Button>
+      <AnchoredPopover open={open} anchorRef={anchorRef} align="end" maxHeight={400}
+        role="dialog" aria-label="More table actions" className="uie-dropdown-panel uie-directory-more">
+        <div ref={panelRef}>{secondary}</div>
+      </AnchoredPopover>
+    </div>}
+  </div>;
+}
+
 export interface DataTableBlockProps<TRow extends Record<string, unknown> = Record<string, unknown>> {
   schema: TableSchema<TRow>;
   store?: TableStore<TRow>;
@@ -653,6 +717,8 @@ export interface DataTableBlockProps<TRow extends Record<string, unknown> = Reco
   onBulkAction?: (actionId: string, selectedIds: string[]) => void;
   onToolbarAction?: (actionId: string) => void;
   onRefresh?: () => void;
+  /** Shows skeleton rows while data is loading; overrides schema.loading.initial. */
+  isLoading?: boolean;
 }
 
 export function DataTableBlock<TRow extends Record<string, unknown>>({
@@ -668,6 +734,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
   onBulkAction,
   onToolbarAction,
   onRefresh,
+  isLoading,
 }: DataTableBlockProps<TRow>) {
   const { adapters } = useEngine();
   const { resolved } = useUIControl();
@@ -688,6 +755,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
   const urlSyncEnabled = effectiveStateSync !== 'state' && typeof window !== 'undefined';
 
   const effectivePaginationMode = paginationMode ?? schema.paginationMode ?? 'numbered';
+  const tableIsLoading = isLoading ?? schema.loading?.initial ?? false;
 
   const store = useMemo(() => {
     if (externalStore) return externalStore;
@@ -714,6 +782,11 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
   const permittedCols = useMemo(() => store.getPermittedColumns(), [store]);
   const visibleCols = store.getVisibleColumns();
   const { pageRows, filteredTotal, filteredRows } = store.getProcessedRows(effectivePaginationMode);
+  const loadingRowCount = Math.max(1, Math.min(50, Math.floor(schema.loading?.rows ?? snap.pageSize)));
+  const loadingAnimationClass = resolved.loading.animation === 'shimmer'
+    ? 'uie-skeleton-shimmer'
+    : resolved.loading.animation === 'pulse' ? 'uie-skeleton-pulse' : '';
+  const loadingAnnouncement = schema.loading?.announcement ?? 'Loading table rows';
   const hasMoreInfiniteRows =
     effectivePaginationMode === 'infinite' && pageRows.length < filteredTotal;
   const hasAggregateColumns = useMemo(
@@ -842,6 +915,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     snap.pageSize,
   ]);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
+  const [copiedSelection, setCopiedSelection] = useState(false);
   const [density, setDensity] = useState<TableDensity>(schema.defaultDensity ?? 'normal');
   const [dragColId, setDragColId] = useState<string | null>(null);
   const [dropTargetColId, setDropTargetColId] = useState<string | null>(null);
@@ -1100,6 +1174,29 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     URL.revokeObjectURL(url);
   };
 
+  const handleCopySelected = async () => {
+    const value = store.exportTsv('selected', rowKey);
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedSelection(true);
+      window.setTimeout(() => setCopiedSelection(false), 1600);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = value;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      textarea.remove();
+      if (copied) {
+        setCopiedSelection(true);
+        window.setTimeout(() => setCopiedSelection(false), 1600);
+      }
+    }
+  };
+
   const renderBulkSelectionBar = (placement: 'top' | 'floating-bottom') => {
     if (snap.selectedRowIds.length === 0) return null;
     const isFloating = placement === 'floating-bottom';
@@ -1189,6 +1286,9 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
               Export Selected
             </Button>
           )}
+          <Button size="xs" variant="outline" intent="neutral" leftIcon={<ClipboardCopy className="w-3 h-3" />} onClick={() => void handleCopySelected()}>
+            {copiedSelection ? 'Copied TSV' : 'Copy Selected TSV'}
+          </Button>
           {isFloating ? (
             <IconButton
               ariaLabel="Clear selection"
@@ -1225,6 +1325,9 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
   const renderCell = useCallback((col: ColumnSchema<TRow>, row: TRow) => {
     const raw = col.accessorFn ? col.accessorFn(row) : row[col.accessorKey ?? col.id];
     const shouldMaskPhi = Boolean(schema.privacyMasked && col.privacySensitive);
+    if (col.cellActionId && !shouldMaskPhi) {
+      return <EngineButton className="uie-table-cell-action" onClick={() => onRowAction?.(col.cellActionId!, row, pageRows.indexOf(row))}>{String(raw ?? '')}</EngineButton>;
+    }
     const phiClass = shouldMaskPhi ? 'blur-[5px] select-none transition-[filter] duration-150' : '';
     const subtext = col.subtextFn
       ? col.subtextFn(row)
@@ -1393,7 +1496,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     return wrapSubtext(
       phiClass ? <span className={phiClass}>{String(raw ?? '—')}</span> : String(raw ?? '—')
     );
-  }, [schema.privacyMasked, resolved.masking, resolved.temporal]);
+  }, [onRowAction, pageRows, schema.privacyMasked, resolved.masking, resolved.temporal]);
 
   const [searchDraft, setSearchDraft] = useState(snap.search);
   useEffect(() => {
@@ -1509,12 +1612,14 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     : undefined;
 
   return (
-    <div ref={containerRef} className="space-y-3">
+    <div ref={containerRef} data-toolbar-layout={schema.toolbarLayout} className="min-w-0 space-y-3">
       {/* Primary Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+      <div className={schema.toolbarLayout === 'compact-list'
+        ? 'uie-directory-toolbar'
+        : 'grid min-w-0 grid-cols-1 items-start gap-2.5 xl:grid-cols-[minmax(0,1fr)_auto]'}>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {schema.searchScope && schema.searchScope.length > 0 ? (
-            <div className={`uie-input-base uie-input-sm uie-input-${resolved.forms.inputVariant} uie-input-group flex items-stretch flex-1 max-w-md min-w-[220px] !p-0`}>
+            <div className={`uie-input-base uie-input-sm uie-input-${resolved.forms.inputVariant} uie-input-group flex min-w-0 max-w-full flex-1 basis-[280px] items-stretch !p-0`}>
               <span className="uie-input-affix shrink-0">
                 <Search className="w-3.5 h-3.5" />
               </span>
@@ -1543,7 +1648,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                   setSearchDraft(next);
                   startTransition(() => store.setSearch(next));
                 }}
-                placeholder={t('table.search', { title: schema.title ?? 'records' })}
+                placeholder={schema.searchPlaceholder ?? t('table.search', { title: schema.title ?? 'records' })}
                 wrapperClassName="!border-0 !bg-transparent flex-1 min-w-0 !rounded-none"
                 className="text-xs"
               />
@@ -1564,8 +1669,10 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                 setSearchDraft(next);
                 startTransition(() => store.setSearch(next));
               }}
-              placeholder={t('table.search', { title: schema.title ?? 'records' })}
-              wrapperClassName="flex-1 max-w-md min-w-[220px]"
+              placeholder={schema.searchPlaceholder ?? t('table.search', { title: schema.title ?? 'records' })}
+              wrapperClassName={schema.toolbarLayout === 'compact-list'
+                ? 'uie-directory-search'
+                : 'min-w-0 max-w-full flex-1 basis-[220px] xl:max-w-md'}
               className="text-xs"
             />
           )}
@@ -1625,7 +1732,9 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <TableToolbarItems order={schema.toolbarItemOrder} primaryItems={schema.toolbarPrimaryItems} availableWidth={width} className={schema.toolbarLayout === 'compact-list'
+          ? 'uie-directory-actions'
+          : 'flex min-w-0 flex-wrap items-center justify-start gap-1.5 xl:justify-end'}>
           {schema.enableSavedViews && (
             <SavedViewsControl
               savedViews={snap.savedViews}
@@ -1658,6 +1767,8 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
 
           {schema.enableColumnChooser !== false && (
             <ColumnChooser
+              data-toolbar-item="columns"
+              label={schema.columnChooserLabel}
               store={store}
               columnOrder={snap.columnOrder}
               visibleColumnIds={snap.visibleColumnIds}
@@ -1675,14 +1786,29 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
               variant="outline"
               intent="neutral"
               leftIcon={<Download className="w-3.5 h-3.5" />}
+              data-toolbar-item="export"
               onClick={() => handleExport('page')}
             >
               {t('table.exportCsv')}
             </Button>
           )}
 
+          {(schema.pageSizeControlPosition === 'toolbar' || schema.pageSizeControlPosition === 'both') && (
+            <label data-toolbar-item="page-size" className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] px-2 text-[11px] text-[var(--uie-text-secondary)]">
+              <span>Rows</span>
+              <StyledSelect
+                ariaLabel="Page size"
+                size="xs"
+                value={String(snap.pageSize)}
+                onChange={(next) => store.setPageSize(Number(next))}
+                options={resolved.primitives.pagination.pageSizeOptions.map((size) => ({ value: String(size), label: String(size) }))}
+                className="w-12 border-0 bg-transparent"
+              />
+            </label>
+          )}
+
           {showUnifiedFilterModal && schema.predefinedFilters && (
-            <UnifiedFilterModalTrigger
+            <span data-toolbar-item="filters" className="inline-flex"><UnifiedFilterModalTrigger
               label={schema.unifiedFilterLabel}
               definitions={schema.predefinedFilters}
               values={snap.quickFilters}
@@ -1690,7 +1816,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
               rows={snap.rows}
               onApply={(nextMap) => store.setQuickFiltersBatch(nextMap)}
               onReset={() => store.resetAllFilters()}
-            />
+            /></span>
           )}
 
           {onRefresh && (
@@ -1698,6 +1824,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
               size="sm"
               variant="outline"
               intent="neutral"
+              data-toolbar-item="refresh"
               aria-label={t('table.refresh')}
               onClick={onRefresh}
               leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
@@ -1714,12 +1841,19 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                 <History className="w-3.5 h-3.5" />
               ) : ta.icon === 'columns' ? (
                 <Columns3 className="w-3.5 h-3.5" />
+              ) : ta.icon === 'upload' ? (
+                <Upload className="w-3.5 h-3.5" />
+              ) : ta.icon === 'users' ? (
+                <UsersRound className="w-3.5 h-3.5" />
+              ) : ta.icon === 'filter' ? (
+                <SlidersHorizontal className="w-3.5 h-3.5" />
               ) : ta.icon === 'refresh' ? (
                 <RefreshCw className="w-3.5 h-3.5" />
               ) : undefined;
             return (
               <Button
                 key={ta.id}
+                data-toolbar-item={ta.id}
                 size="sm"
                 variant={ta.variant ?? (ta.intent === 'primary' ? 'solid' : 'outline')}
                 intent={ta.intent ?? 'neutral'}
@@ -1730,8 +1864,12 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
               </Button>
             );
           })}
-        </div>
+        </TableToolbarItems>
       </div>
+
+      {schema.toolbarLayout === 'compact-list' && !isMobileCards && width < 1080 && (
+        <p className="uie-directory-scroll-hint">Scroll horizontally to view all columns.</p>
+      )}
 
       {/* Active filter chips (quick filters currently narrowing the result set) */}
       {activeQuickChips.length > 0 && (
@@ -1779,9 +1917,25 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
       {(effectiveBulkPlacement === 'top' || effectiveBulkPlacement === 'both') &&
         renderBulkSelectionBar('top')}
 
+      {tableIsLoading && (
+        <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {loadingAnnouncement}
+        </span>
+      )}
+
       {isMobileCards ? (
-        <div className="space-y-2.5">
-          {pageRows.map((row, rIdx) => {
+        <div className="space-y-2.5" aria-busy={tableIsLoading}>
+          {tableIsLoading ? Array.from({ length: loadingRowCount }, (_, rowIndex) => (
+            <div key={`loading-card-${rowIndex}`} aria-hidden="true" className="min-w-0 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] p-3">
+              <div className={`mb-2 h-4 w-2/5 ${loadingAnimationClass} uie-skeleton-block`} />
+              {visibleCols.map((column, columnIndex) => (
+                <div key={column.id} className="grid grid-cols-[minmax(5rem,0.7fr)_minmax(0,1.3fr)] items-center gap-3 py-2">
+                  <div className={`h-3 ${loadingAnimationClass} uie-skeleton-block`} style={{ width: `${48 + (columnIndex % 3) * 12}%` }} />
+                  <div className={`ml-auto h-3 ${loadingAnimationClass} uie-skeleton-block`} style={{ width: `${55 + (rowIndex % 3) * 10}%` }} />
+                </div>
+              ))}
+            </div>
+          )) : pageRows.map((row, rIdx) => {
             const id = String(row[rowKey] ?? rIdx);
             const selected = selectedIdSet.has(id);
             const expanded = expandedRowId === id;
@@ -1850,9 +2004,12 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                 }
               : undefined
           }
+          data-table-viewport="true"
           className="uie-scroll-thin overflow-auto rounded-[var(--uie-radius-lg)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] shadow-[var(--uie-shadow-sm)]"
+          aria-busy={tableIsLoading}
         >
           <table
+            aria-busy={tableIsLoading}
             data-column-borders={columnBordersEnabled ? 'true' : undefined}
             data-striped-rows={stripedRowsEnabled ? 'true' : undefined}
             data-column-resize={columnResizeEnabled ? 'true' : undefined}
@@ -1861,7 +2018,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
             } text-xs border-collapse`}
           >
             <thead className={schema.maxBodyHeight ? 'sticky top-0 z-25 bg-[var(--uie-bg-subtle)]' : undefined}>
-              <tr className="bg-[var(--uie-bg-subtle)] border-b border-[var(--uie-border-default)] text-[11px] uppercase tracking-[0.03em]">
+              <tr className={`${schema.toolbarLayout === 'compact-list' ? 'bg-[var(--uie-directory-header)]' : 'bg-[var(--uie-bg-subtle)]'} border-b border-[var(--uie-border-default)] text-[11px] uppercase tracking-[0.03em]`}>
                 {schema.enableRowSelection && (
                   <th
                     data-pinned={pinGeometry.hasLeftPinned ? 'left' : undefined}
@@ -1880,6 +2037,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                         indeterminate={!pageAllSelected && pageRowIds.some((id) => selectedIdSet.has(id))}
                         ariaLabel={pageAllSelected ? 'Deselect all rows' : 'Select all rows'}
                         onChange={() => store.togglePageSelection(pageRowIds, !pageAllSelected)}
+                        appearance={schema.checkboxAppearance}
                       />
                     </div>
                   </th>
@@ -1914,7 +2072,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                   const widthStyle: React.CSSProperties | undefined = customW
                     ? { width: `${customW}px`, minWidth: `${customW}px`, maxWidth: `${customW}px` }
                     : col.width
-                      ? { width: `${col.width}px` }
+                      ? { width: `${col.width}px`, minWidth: col.minWidth ? `${col.minWidth}px` : undefined }
                       : col.minWidth
                         ? { minWidth: `${col.minWidth}px` }
                         : undefined;
@@ -2285,7 +2443,18 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
               )}
             </thead>
             <tbody>
-              {pageRows.length === 0 ? (
+              {tableIsLoading ? Array.from({ length: loadingRowCount }, (_, rowIndex) => (
+                <tr key={`loading-row-${rowIndex}`} aria-hidden="true" className={`border-b border-[var(--uie-border-subtle)] ${stripedRowsEnabled && rowIndex % 2 === 1 ? 'bg-[var(--uie-bg-subtle)]/55' : ''}`}>
+                  {schema.enableRowSelection && <td className={`${cellPad} w-10 ${columnBordersEnabled ? 'border-r border-[var(--uie-border-default)]' : ''}`} />}
+                  {canExpand && <td className={`${cellPad} w-8 ${columnBordersEnabled ? 'border-r border-[var(--uie-border-default)]' : ''}`} />}
+                  {visibleCols.map((column, columnIndex) => (
+                    <td key={column.id} className={`${cellPad} ${columnBordersEnabled && columnIndex < visibleCols.length - 1 ? 'border-r border-[var(--uie-border-default)]' : ''}`}>
+                      <div className={`h-3 ${loadingAnimationClass} uie-skeleton-block`} style={{ width: `${48 + ((rowIndex + columnIndex) % 4) * 11}%`, maxWidth: '100%' }} />
+                    </td>
+                  ))}
+                  {schema.rowActions?.length ? <td className={cellPad}><div className={`ml-auto h-3 w-16 ${loadingAnimationClass} uie-skeleton-block`} /></td> : null}
+                </tr>
+              )) : pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={columnCount} className="py-12 px-4 text-center">
                     <div className="inline-flex flex-col items-center gap-2 max-w-xs mx-auto">
@@ -2332,6 +2501,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
                       rowActions={schema.rowActions}
                       rowActionsLayout={schema.rowActionsLayout}
                       rowDetail={schema.rowDetail}
+                      checkboxAppearance={schema.checkboxAppearance}
                       renderCell={renderCell}
                       onToggleSelect={handleToggleSelectRow}
                       onToggleExpand={handleToggleExpandRow}
@@ -2642,10 +2812,12 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
       </AnchoredPopover>
 
       <Pagination
+        appearance={schema.paginationAppearance}
         mode={effectivePaginationMode}
         page={snap.page}
         pageSize={snap.pageSize}
         totalItems={filteredTotal}
+        showPageSizeSelector={schema.pageSizeControlPosition !== 'toolbar' && schema.pageSizeControlPosition !== 'both' && schema.pageSizeControlPosition !== 'hidden'}
         onPageChange={(p) => store.setPage(p)}
         onPageSizeChange={(s) => store.setPageSize(s)}
         onLoadMore={() => store.setPage(snap.page + 1)}

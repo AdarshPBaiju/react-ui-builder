@@ -55,7 +55,7 @@ export function DetailHeroHeader<TRecord = Record<string, unknown>>({
   return (
     <header
       data-hero-compact={compact ? 'true' : 'false'}
-      className={`sticky top-0 z-10 border-b border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)]/95 backdrop-blur-sm transition-all ${
+      className={`sticky top-0 z-10 border-b border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)]/95 backdrop-blur-sm transition-[padding,background-color,border-color] duration-200 ${
         compact ? 'px-4 py-2' : 'px-5 py-4'
       }`}
     >

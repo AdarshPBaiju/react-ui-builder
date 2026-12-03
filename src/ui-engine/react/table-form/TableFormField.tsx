@@ -22,6 +22,7 @@ import {
   evaluateColumnBalance,
   evaluateTargetSum,
   exportSpreadsheetClipboard,
+  exportSpreadsheetTemplate,
   findCompositeDuplicates,
   parseSpreadsheetClipboard,
   type TableFormRowEnvelope,
@@ -513,9 +514,22 @@ export const TableFormField: React.FC<TableFormFieldProps> = ({
 
     const editableCols = inlineColumns.filter((c) => !c.compute);
     const startCol = focusedCoord?.colIdx ?? 0;
+    const headers = editableCols.slice(startCol, startCol + matrix[0].length);
+    if (matrix.length > 1 && headers.length === matrix[0].length && matrix[0].every((cell, idx) => {
+      const normalized = cell.trim().toLowerCase();
+      return normalized === headers[idx].name.toLowerCase() || normalized === headers[idx].label.trim().toLowerCase();
+    })) matrix.shift();
+
+    const maxRows = cfg.maxRows ?? Number.POSITIVE_INFINITY;
+    const availableRows = Math.max(0, maxRows - rawArray.length);
+    const acceptedMatrix = matrix.slice(0, availableRows);
+    if (acceptedMatrix.length === 0) {
+      setStatusNote(maxRows <= rawArray.length ? `Maximum row limit (${maxRows}) reached.` : 'No data rows found in pasted content.');
+      return;
+    }
     const pastedRows: Array<Record<string, unknown>> = [];
 
-    for (const rowCells of matrix) {
+    for (const rowCells of acceptedMatrix) {
       const rowObj = buildNewRow();
       rowCells.forEach((rawCell, offset) => {
         const col = editableCols[startCol + offset];
@@ -538,7 +552,8 @@ export const TableFormField: React.FC<TableFormFieldProps> = ({
     }
 
     commitRows([...rawArray, ...pastedRows]);
-    setStatusNote(`Pasted ${pastedRows.length} row(s) from spreadsheet.`);
+    const skippedRows = matrix.length - pastedRows.length;
+    setStatusNote(`Pasted ${pastedRows.length} row(s) from spreadsheet.${skippedRows ? ` ${skippedRows} row(s) skipped at the maximum row limit.` : ''}`);
   };
 
   const handleCopyTsv = () => {
@@ -550,6 +565,19 @@ export const TableFormField: React.FC<TableFormFieldProps> = ({
       void navigator.clipboard.writeText(tsv);
     }
     setStatusNote(`Copied ${envelopes.length} row(s) as TSV.`);
+  };
+
+  const handleDownloadTemplate = () => {
+    const columns = inlineColumns.filter((column) => !column.compute);
+    const template = exportSpreadsheetTemplate(columns, cfg.templateExampleRows);
+    const blobUrl = URL.createObjectURL(new Blob([template], { type: 'text/tab-separated-values;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    const requestedName = cfg.templateFileName?.trim() || `${field?.name || 'table-form'}-template.tsv`;
+    anchor.href = blobUrl;
+    anchor.download = requestedName.toLowerCase().endsWith('.tsv') ? requestedName : `${requestedName}.tsv`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
+    setStatusNote('Spreadsheet template downloaded. Fill rows below the header, then paste them into the grid.');
   };
 
   const handleQuickScanSubmit = (code: string) => {
@@ -642,6 +670,7 @@ export const TableFormField: React.FC<TableFormFieldProps> = ({
           onAddRow={() => handleAddRow()}
           onUndo={handleUndo}
           onCopyTsv={handleCopyTsv}
+          onDownloadTemplate={cfg.enableTemplateDownload === false || cfg.enableExcelPaste === false ? undefined : handleDownloadTemplate}
         />
       )}
 

@@ -372,8 +372,8 @@ export const FullScreenLoader: React.FC<FullScreenLoaderProps> = ({
             <div className="w-full h-1.5 rounded-full overflow-hidden bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)]">
               {typeof progress === 'number' ? (
                 <div
-                  className="h-full bg-[var(--uie-accent-primary)] transition-all duration-150 rounded-full"
-                  style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                  className="h-full w-full origin-left bg-[var(--uie-accent-primary)] transition-transform duration-150 rounded-full"
+                  style={{ transform: `scaleX(${Math.min(100, Math.max(0, progress)) / 100})` }}
                 />
               ) : (
                 <div className="h-full bg-[var(--uie-accent-primary)] rounded-full uie-loader-indeterminate-bar" />

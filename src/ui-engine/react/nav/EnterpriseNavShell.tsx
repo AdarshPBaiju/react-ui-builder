@@ -816,7 +816,7 @@ export const EnterpriseNavShell: React.FC<EnterpriseNavShellProps> = ({
                     data-nav-focusable="true"
                     aria-selected={active}
                     onClick={() => selectTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--uie-radius-sm)] text-[12px] whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--uie-accent-primary)]/40 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--uie-radius-sm)] text-[12px] whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--uie-accent-primary)]/40 ${
                       active
                         ? 'bg-[var(--uie-bg-surface)] text-[var(--uie-accent-primary)] font-semibold border border-[var(--uie-border-subtle)] shadow-[var(--uie-shadow-sm)]'
                         : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-surface)]/60 font-medium border border-transparent'

@@ -51,7 +51,7 @@ export const TreeNodeCard: React.FC<TreeNodeCardProps> = ({
     <div
       onClick={onSelect}
       data-lineage-active={inLineage ? 'true' : undefined}
-      className={`w-full h-full rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] p-2.5 flex items-center justify-between gap-2 shadow-sm cursor-pointer transition-all select-none ${
+      className={`w-full h-full rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] p-2.5 flex items-center justify-between gap-2 shadow-sm cursor-pointer transition-[border-color,box-shadow,opacity,transform] duration-150 select-none ${
         selected
           ? 'border-[var(--uie-accent-primary)] ring-2 ring-[var(--uie-accent-primary)]/25'
           : inLineage

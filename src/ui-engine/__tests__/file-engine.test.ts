@@ -61,4 +61,18 @@ describe('File Engine (Magic Bytes, Concurrency, Pause/Resume, Orphans & Blob Re
     const badRes = await verifyFileMagicSignature(xlsxBlob, xlsxBlob.type, ['.png'], 'budget.xlsx');
     expect(badRes.ok).toBe(false);
   });
+
+  it('enforces upload count and minimum byte limits with per-file actionable errors', async () => {
+    const queue = new FileUploadQueue({ verifyMagicBytes: false, maxFiles: 1, minSizeBytes: 3 });
+    await queue.enqueue([
+      new File(['ab'], 'too-small.txt', { type: 'text/plain' }),
+      new File(['good'], 'first.txt', { type: 'text/plain' }),
+      new File(['good'], 'over-limit.txt', { type: 'text/plain' }),
+    ]);
+    expect(queue.getItems().map((item) => item.status)).toEqual(['failed', 'verified', 'failed']);
+    expect(queue.getItems()[0].error).toMatch(/minimum size/i);
+    expect(queue.getItems()[2].error).toMatch(/up to 1 file/i);
+    expect(queue.getItems()[1].previewUrl).toMatch(/^blob:/);
+    queue.destroy();
+  });
 });

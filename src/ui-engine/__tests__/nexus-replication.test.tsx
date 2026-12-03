@@ -123,4 +123,37 @@ describe('Independent Nexus & Yafei Pages + Engine Upgrades', () => {
     fireEvent.click(screen.getByText('Yafei Hospital & ERP Center'));
     expect(await screen.findByText('HOSPITAL COMMAND CENTER')).toBeInTheDocument();
   });
+
+  it('exposes typed render contexts for custom shell, context, and navigation regions', () => {
+    const onSelectNav = vi.fn();
+    render(
+      <UIControlProvider config={uiControlConfig}>
+        <AppShell
+          brandTitle="Custom Brand"
+          activeNavId="home"
+          onSelectNav={onSelectNav}
+          navItems={[{ id: 'home', label: 'Home' }]}
+          userProfile={{ name: 'Avery', role: 'Admin' }}
+          contextSegments={[
+            { id: 'entity', label: 'Entity', valueLabel: 'North HQ', selectedId: 'north', options: [{ id: 'north', label: 'North HQ' }], onSelect: () => {} },
+          ]}
+          renderHeader={({ brandTitle, userProfile }) => <header>{brandTitle} / {userProfile?.name}</header>}
+          renderSidebar={({ navItems, onSelectNav }) => (
+            <nav aria-label="Custom sidebar"><button onClick={() => onSelectNav(navItems[0].id)}>Custom {navItems[0].label}</button></nav>
+          )}
+          renderContextBar={({ contextSegments }) => <div aria-label="Custom context">{contextSegments?.[0]?.valueLabel}</div>}
+          renderNavigation={({ activeNavId }) => <nav aria-label="Custom navigation">Active: {activeNavId}</nav>}
+        >
+          <div>Custom page</div>
+        </AppShell>
+      </UIControlProvider>
+    );
+
+    expect(screen.getByText('Custom Brand / Avery')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Custom sidebar' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Custom context')).toHaveTextContent('North HQ');
+    expect(screen.getByRole('navigation', { name: 'Custom navigation' })).toHaveTextContent('Active: home');
+    fireEvent.click(screen.getByRole('button', { name: 'Custom Home' }));
+    expect(onSelectNav).toHaveBeenCalledWith('home');
+  });
 });

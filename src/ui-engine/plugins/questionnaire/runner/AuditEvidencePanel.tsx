@@ -40,8 +40,8 @@ export const AuditEvidencePanel: React.FC<AuditEvidencePanelProps> = ({
         </div>
         <div className="h-2 rounded-full bg-[var(--uie-bg-subtle)] overflow-hidden">
           <div
-            style={{ width: `${Math.min(100, Math.max(0, score.percentage))}%` }}
-            className={`h-full transition-all ${
+            style={{ transform: `scaleX(${Math.min(100, Math.max(0, score.percentage)) / 100})` }}
+            className={`h-full origin-left transition-transform duration-200 ${
               score.criticalAutoFail || score.matchedBand?.tone === 'danger'
                 ? 'bg-[var(--uie-danger)]'
                 : score.matchedBand?.tone === 'warning'

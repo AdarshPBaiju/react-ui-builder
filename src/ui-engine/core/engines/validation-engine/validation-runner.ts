@@ -149,6 +149,14 @@ export function validateSingleField(meta: FieldRuntimeMeta, values: Record<strin
     return out;
   }
 
+  if (field.type === 'multi-select' && (field.selectConfig?.minSelections !== undefined || field.selectConfig?.maxSelections !== undefined)) {
+    const count = Array.isArray(val) ? val.length : 0;
+    const minimum = Math.max(0, field.selectConfig.minSelections ?? 0);
+    const maximum = field.selectConfig.maxSelections;
+    if (count < minimum) pushIssue('MIN_SELECTIONS', `${field.label} requires at least ${minimum} selection${minimum === 1 ? '' : 's'}.`);
+    if (maximum !== undefined && maximum >= 0 && count > maximum) pushIssue('MAX_SELECTIONS', `${field.label} allows at most ${maximum} selection${maximum === 1 ? '' : 's'}.`);
+  }
+
   if (!isEmpty(val) && rules) {
     const numericValue = typeof val === 'number' ? val : typeof val === 'string' && val.trim() !== '' ? Number(val) : Number.NaN;
     const numericField = ['number', 'currency', 'slider', 'rating'].includes(field.type);

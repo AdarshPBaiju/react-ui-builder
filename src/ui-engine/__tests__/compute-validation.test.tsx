@@ -6,8 +6,17 @@ import { FormStore } from '../core/engines/form-engine/form-store';
 import { UIControlProvider } from '../react/providers/UIControlProvider';
 import { uiControlConfig } from '../../ui-host/ui-control.config';
 import { FormRenderer } from '../react/form/FormRenderer';
+import { validateSingleField } from '../core/engines/validation-engine/validation-runner';
 
 describe('Topological Compute Graph & Unified FE+BE Validation Engine', () => {
+  it('validates multi-select minimum and maximum counts on submit values, including indexed output', () => {
+    const field = { kind: 'field' as const, name: 'reviewers', type: 'multi-select' as const, label: 'Reviewers', selectConfig: { minSelections: 2, maxSelections: 4, outputFormat: 'indexed' as const } };
+    const meta = { field, fullPath: 'reviewers', visible: true, required: false };
+    expect(validateSingleField(meta, { reviewers: [{ index: 0, value: 'ari' }] }).map((issue) => issue.code)).toEqual(['MIN_SELECTIONS']);
+    expect(validateSingleField(meta, { reviewers: Array.from({ length: 5 }, (_, index) => ({ index, value: `r${index}` })) }).map((issue) => issue.code)).toEqual(['MAX_SELECTIONS']);
+    expect(validateSingleField(meta, { reviewers: [{ index: 0, value: 'ari' }, { index: 1, value: 'bea' }] })).toEqual([]);
+  });
+
   it('resolves multi-step chained compute dependencies in topological order and detects cycles', () => {
     const res = runComputeGraph(
       { qty: 3, price: 100, taxRate: 0.1 },

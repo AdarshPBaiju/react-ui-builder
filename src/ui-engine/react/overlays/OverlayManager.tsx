@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from 'lucide-react';
 import type { OverlayLayerConfig } from '../../core/schemas/overlay.schema';
 import { useEngine } from '../providers/EngineProvider';
@@ -16,6 +16,51 @@ export const OverlayManager: React.FC<{
 
   const [dirtyPromptId, setDirtyPromptId] = useState<string | null>(null);
   const [fullscreenIds, setFullscreenIds] = useState<Set<string>>(new Set());
+  const [drawerSizes, setDrawerSizes] = useState<Record<string, { width?: number; height?: number }>>({});
+  const resizeStart = useRef<{
+    id: string;
+    side: 'left' | 'right' | 'bottom';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    minWidth: number;
+    maxWidth: number;
+    minHeight: number;
+    maxHeight: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const start = resizeStart.current;
+      if (!start) return;
+      if (start.side === 'bottom') {
+        const min = Math.min(start.minHeight, window.innerHeight - 24);
+        const max = Math.min(start.maxHeight, window.innerHeight - 24);
+        const height = Math.max(min, Math.min(max, start.height + start.y - event.clientY));
+        setDrawerSizes((current) => ({ ...current, [start.id]: { ...current[start.id], height } }));
+      } else {
+        const min = Math.min(start.minWidth, Math.max(240, window.innerWidth - 24));
+        const max = Math.max(min, Math.min(start.maxWidth, window.innerWidth - 24));
+        const delta = start.side === 'right' ? start.x - event.clientX : event.clientX - start.x;
+        const width = Math.max(min, Math.min(max, start.width + delta));
+        setDrawerSizes((current) => ({ ...current, [start.id]: { ...current[start.id], width } }));
+      }
+    };
+    const onUp = () => {
+      resizeStart.current = null;
+      document.body.style.userSelect = '';
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      document.body.style.userSelect = '';
+    };
+  }, []);
 
   useEffect(() => {
     if (stack.length === 0) return;
@@ -38,6 +83,9 @@ export const OverlayManager: React.FC<{
       {stack.map((layer, depthIdx) => {
         const isFullscreen = fullscreenIds.has(layer.id) || layer.size === 'fullscreen';
         const isModal = layer.surface === 'modal';
+        const isResizable = !isModal && !isFullscreen && layer.resizable !== false;
+        const drawerSide = layer.surface === 'drawer-left' ? 'left' : layer.surface === 'drawer-bottom' ? 'bottom' : 'right';
+        const currentSize = drawerSizes[layer.id];
         const attemptClose = () => {
           const res = overlayStore.requestClose(layer.id);
           if (res === 'confirm-dirty') setDirtyPromptId(layer.id);
@@ -58,8 +106,8 @@ export const OverlayManager: React.FC<{
                 maxHeight: '90vh',
               }
             : layer.surface === 'drawer-bottom'
-              ? { width: '100%', maxHeight: '80vh' }
-              : { width: `min(94vw, ${layer.widthPx ?? 640}px)`, height: '100vh' };
+              ? { width: '100%', height: `${currentSize?.height ?? 420}px`, maxHeight: 'calc(100dvh - 24px)' }
+              : { width: `min(94vw, ${currentSize?.width ?? layer.widthPx ?? 640}px)`, height: '100vh' };
 
         const containerClass = isModal
           ? 'fixed inset-0 flex items-center justify-center p-4'
@@ -68,13 +116,6 @@ export const OverlayManager: React.FC<{
             : layer.surface === 'drawer-bottom'
               ? 'fixed inset-x-0 bottom-0 flex'
               : 'fixed inset-y-0 right-0 flex';
-
-        const drawerSide =
-          layer.surface === 'drawer-left'
-            ? 'left'
-            : layer.surface === 'drawer-bottom'
-              ? 'bottom'
-              : 'right';
 
         return (
           <div key={layer.id} style={{ zIndex: 60 + depthIdx * 10 }} className="fixed inset-0">
@@ -95,6 +136,59 @@ export const OverlayManager: React.FC<{
                 style={sizeStyle}
                 className={`${isModal ? 'uie-modal-panel' : 'uie-drawer-panel'} relative flex flex-col bg-[var(--uie-bg-surface)] text-[var(--uie-text-primary)] border border-[var(--uie-border-default)] shadow-[var(--uie-shadow-lg)] rounded-[var(--uie-radius-md)] overflow-hidden`}
               >
+                {isResizable && (
+                  <div
+                    role="separator"
+                    tabIndex={0}
+                    aria-label="Resize drawer"
+                    aria-orientation={drawerSide === 'bottom' ? 'horizontal' : 'vertical'}
+                    aria-valuemin={drawerSide === 'bottom' ? (layer.minHeightPx ?? 240) : (layer.minWidthPx ?? 280)}
+                    aria-valuemax={drawerSide === 'bottom' ? (layer.maxHeightPx ?? window.innerHeight - 24) : (layer.maxWidthPx ?? window.innerWidth - 24)}
+                    aria-valuenow={drawerSide === 'bottom' ? currentSize?.height ?? 420 : currentSize?.width ?? layer.widthPx ?? 640}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      const panel = event.currentTarget.parentElement;
+                      const rect = panel?.getBoundingClientRect();
+                      resizeStart.current = {
+                        id: layer.id,
+                        side: drawerSide,
+                        x: event.clientX,
+                        y: event.clientY,
+                        width: currentSize?.width ?? rect?.width ?? layer.widthPx ?? 640,
+                        height: currentSize?.height ?? rect?.height ?? 420,
+                        minWidth: layer.minWidthPx ?? 280,
+                        maxWidth: layer.maxWidthPx ?? window.innerWidth - 24,
+                        minHeight: layer.minHeightPx ?? 240,
+                        maxHeight: layer.maxHeightPx ?? window.innerHeight - 24,
+                      };
+                      document.body.style.userSelect = 'none';
+                    }}
+                    onKeyDown={(event) => {
+                      const horizontal = drawerSide === 'bottom';
+                      const keys = horizontal ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+                      if (!keys.includes(event.key)) return;
+                      event.preventDefault();
+                      const step = event.shiftKey ? 80 : 24;
+                      setDrawerSizes((current) => {
+                        const old = current[layer.id] ?? {};
+                        if (horizontal) {
+                          const min = layer.minHeightPx ?? 240;
+                          const max = layer.maxHeightPx ?? window.innerHeight - 24;
+                          const height = Math.max(min, Math.min(max, (old.height ?? 420) + (event.key === 'ArrowUp' ? step : -step)));
+                          return { ...current, [layer.id]: { ...old, height } };
+                        }
+                        const min = layer.minWidthPx ?? 280;
+                        const max = layer.maxWidthPx ?? window.innerWidth - 24;
+                        const grows = drawerSide === 'right' ? event.key === 'ArrowLeft' : event.key === 'ArrowRight';
+                        const width = Math.max(min, Math.min(max, (old.width ?? layer.widthPx ?? 640) + (grows ? step : -step)));
+                        return { ...current, [layer.id]: { ...old, width } };
+                      });
+                    }}
+                    title="Drag to resize drawer; use arrow keys to adjust"
+                    style={{ cursor: drawerSide === 'bottom' ? 'ns-resize' : 'ew-resize' }}
+                    className={`absolute z-10 touch-none bg-[var(--uie-accent-primary)]/35 hover:bg-[var(--uie-accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--uie-accent-primary)] ${drawerSide === 'bottom' ? 'left-1/2 top-0 h-2 w-16 -translate-x-1/2' : `${drawerSide === 'right' ? 'left-0' : 'right-0'} inset-y-0 w-2`}`}
+                  />
+                )}
                 <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-elevated)] shrink-0">
                   <div className="min-w-0">
                     <h3 className="text-sm font-semibold truncate">{layer.title}</h3>

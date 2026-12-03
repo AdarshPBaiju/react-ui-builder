@@ -9,6 +9,7 @@ import { StyledSelect } from './StyledSelect';
 
 export interface PaginationProps {
   mode?: 'numbered' | 'cursor' | 'compact' | 'infinite' | 'record-stepper';
+  appearance?: 'standard' | 'minimal';
   page: number;
   pageSize: number;
   totalItems: number;
@@ -18,10 +19,12 @@ export interface PaginationProps {
   onPageSizeChange?: (nextSize: number) => void;
   onLoadMore?: () => void;
   onPrefetchNext?: () => void;
+  showPageSizeSelector?: boolean;
 }
 
 export const Pagination: React.FC<PaginationProps> = ({
   mode: propMode,
+  appearance = 'standard',
   page,
   pageSize,
   totalItems,
@@ -31,6 +34,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   onPageSizeChange,
   onLoadMore,
   onPrefetchNext,
+  showPageSizeSelector,
 }) => {
   const { resolved } = useUIControl();
   const { t } = useI18n();
@@ -159,10 +163,11 @@ export const Pagination: React.FC<PaginationProps> = ({
     );
   }
 
-  const tokens = buildPaginationWindow(page, totalPages, cfg.siblingCount, 1);
+  const minimal = appearance === 'minimal';
+  const tokens = buildPaginationWindow(page, totalPages, minimal ? 1 : cfg.siblingCount, 1);
 
   return (
-    <div className="uie-pagination flex flex-wrap items-center justify-between gap-3 py-2 text-xs min-w-0" style={{ containerType: 'inline-size', containerName: 'pagination' }}>
+    <div data-appearance={appearance} className="uie-pagination flex flex-wrap items-center justify-between gap-3 py-2 text-xs min-w-0" style={{ containerType: 'inline-size', containerName: 'pagination' }}>
       <div className="flex flex-wrap items-center gap-3 text-[var(--uie-text-secondary)]">
         {cfg.showTotalCount && (
           <span>
@@ -173,7 +178,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             })}
           </span>
         )}
-        {cfg.showPageSizeSelector && onPageSizeChange && (
+        {(showPageSizeSelector ?? cfg.showPageSizeSelector) && onPageSizeChange && (
           <div className="inline-flex items-center gap-1.5">
             <span>{t('pagination.rows')}</span>
             <StyledSelect
@@ -189,7 +194,7 @@ export const Pagination: React.FC<PaginationProps> = ({
       </div>
 
       <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1 max-w-full">
-        <IconButton
+        {!minimal && <IconButton
           ariaLabel={t('pagination.firstPage')}
           size="xs"
           variant="ghost"
@@ -197,7 +202,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={page <= 1}
           onClick={() => onPageChange(1)}
           icon={<ChevronsLeft className="w-3.5 h-3.5" />}
-        />
+        />}
         <IconButton
           ariaLabel={t('pagination.previousPage')}
           size="xs"
@@ -241,7 +246,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(page + 1)}
           icon={<ChevronRight className="w-3.5 h-3.5" />}
         />
-        <IconButton
+        {!minimal && <IconButton
           ariaLabel={t('pagination.lastPage')}
           size="xs"
           variant="ghost"
@@ -249,9 +254,9 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={page >= totalPages}
           onClick={() => onPageChange(totalPages)}
           icon={<ChevronsRight className="w-3.5 h-3.5" />}
-        />
+        />}
 
-        {cfg.showJumpToPage && totalPages > 1 && (
+        {!minimal && cfg.showJumpToPage && totalPages > 1 && (
           <form
             className="inline-flex items-center gap-1.5 ml-2 pl-2 border-l border-[var(--uie-border-subtle)]"
             onSubmit={(e) => {

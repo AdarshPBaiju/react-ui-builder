@@ -133,7 +133,7 @@ export const UIControlDrawer: React.FC<{
                         role="radio"
                         aria-checked={active}
                         onClick={() => setThemeMode(m.id)}
-                        className={`flex-1 min-w-[54px] h-7 px-2 rounded-[calc(var(--uie-radius-sm)-2px)] text-[11px] transition-all ${
+                        className={`flex-1 min-w-[54px] h-7 px-2 rounded-[calc(var(--uie-radius-sm)-2px)] text-[11px] transition-colors transition-shadow duration-150 ${
                           active
                             ? 'bg-[var(--uie-bg-surface)] text-[var(--uie-accent-primary)] font-semibold shadow-[var(--uie-shadow-sm)] border border-[var(--uie-border-subtle)]'
                             : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] font-medium'
@@ -534,6 +534,31 @@ export const UIControlDrawer: React.FC<{
                   );
                 })}
               </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-2 border-t border-[var(--uie-border-subtle)]">
+            <label className="font-semibold block">Checkbox appearance</label>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: 'Selected color', key: 'checkboxCheckedColor', value: resolved.forms.checkboxCheckedColor ?? '#4f46e5' },
+                { label: 'Checkmark color', key: 'checkboxMarkColor', value: resolved.forms.checkboxMarkColor ?? '#ffffff' },
+                { label: 'Unchecked fill', key: 'checkboxSurfaceColor', value: resolved.forms.checkboxSurfaceColor ?? '#ffffff' },
+                { label: 'Unchecked border', key: 'checkboxBorderColor', value: resolved.forms.checkboxBorderColor ?? '#64748b' },
+              ].map((control) => (
+                <label key={control.key} className="flex items-center justify-between gap-2 text-xs text-[var(--uie-text-secondary)]">
+                  {control.label}
+                  <input aria-label={control.label} type="color" value={control.value} onChange={(event) => updateRuntimeConfig({ forms: { [control.key]: event.target.value } })} className="h-8 w-12 cursor-pointer rounded border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)]" />
+                </label>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 text-xs text-[var(--uie-text-secondary)]">Size
+                <input aria-label="Checkbox size" type="range" min="12" max="28" step="1" value={resolved.forms.checkboxSizePx ?? 16} onChange={(event) => updateRuntimeConfig({ forms: { checkboxSizePx: Number(event.target.value) } })} className="w-full" />
+              </label>
+              <label className="space-y-1 text-xs text-[var(--uie-text-secondary)]">Corner radius
+                <input aria-label="Checkbox corner radius" type="range" min="0" max="10" step="1" value={resolved.forms.checkboxRadiusPx ?? 4} onChange={(event) => updateRuntimeConfig({ forms: { checkboxRadiusPx: Number(event.target.value) } })} className="w-full" />
+              </label>
             </div>
           </div>
 

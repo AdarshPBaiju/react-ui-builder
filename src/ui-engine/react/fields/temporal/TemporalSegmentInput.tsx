@@ -132,7 +132,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
                   setViewYear(groupStart);
                   setDrill('years');
                 }}
-                className={`py-2 px-1 rounded-[var(--uie-radius-sm)] font-mono text-[11px] font-semibold transition-all disabled:opacity-35 ${
+                className={`py-2 px-1 rounded-[var(--uie-radius-sm)] font-mono text-[11px] font-semibold transition-colors transition-shadow duration-150 disabled:opacity-35 ${
                   active
                     ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] shadow-sm'
                     : isCurrentGroup
@@ -189,7 +189,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
                   setViewYear(yr);
                   setDrill('months');
                 }}
-                className={`py-2 rounded-[var(--uie-radius-sm)] font-mono text-xs font-semibold transition-all ${
+                className={`py-2 rounded-[var(--uie-radius-sm)] font-mono text-xs font-semibold transition-colors transition-shadow duration-150 ${
                   active
                     ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] shadow-sm'
                     : isCurrent
@@ -247,7 +247,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
                   setViewMonth(monthNum);
                   setDrill('days');
                 }}
-                className={`py-2 px-1 rounded-[var(--uie-radius-sm)] text-xs font-semibold transition-all ${
+                className={`py-2 px-1 rounded-[var(--uie-radius-sm)] text-xs font-semibold transition-colors transition-shadow duration-150 ${
                   active
                     ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] shadow-sm'
                     : isCurrent
@@ -417,7 +417,7 @@ const CustomCalendarBody: React.FC<CustomCalendarBodyProps> = ({
                 if (rangeStartIso !== undefined) setHoveredIso(cell.iso);
               }}
               onClick={() => onSelectDate({ date: cell.date, iso: cell.iso })}
-              className={`uie-calendar-day h-8 text-xs font-mono transition-all disabled:opacity-35 ${dayCls}`}
+              className={`uie-calendar-day h-8 text-xs font-mono transition-colors transition-shadow duration-150 disabled:opacity-35 ${dayCls}`}
             >
               {cell.date.day}
             </EngineButton>

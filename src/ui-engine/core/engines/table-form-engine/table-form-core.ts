@@ -240,10 +240,37 @@ export function computeColumnAggregate(
 
 /** Parses rectangular Excel / Google Sheets TSV clipboard text into a 2D cell matrix */
 export function parseSpreadsheetClipboard(tsv: string): string[][] {
-  const normalized = tsv.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  const trimmed = normalized.endsWith('\n') ? normalized.slice(0, -1) : normalized;
-  if (!trimmed) return [];
-  return trimmed.split('\n').map((line) => line.split('\t'));
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const input = tsv.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  for (let index = 0; index < input.length; index += 1) {
+    const char = input[index];
+    if (char === '"') {
+      if (quoted && input[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (!quoted && char === '\t') {
+      row.push(cell);
+      cell = '';
+    } else if (!quoted && char === '\n') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += char;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
 }
 
 export function exportSpreadsheetClipboard(
@@ -256,11 +283,22 @@ export function exportSpreadsheetClipboard(
         .map((k) => {
           const val = r[k];
           if (val === null || val === undefined) return '';
-          return String(val).replace(/[\t\r\n]+/g, ' ');
+          const text = String(val);
+          return /[\t\r\n"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
         })
         .join('\t')
     )
     .join('\n');
+}
+
+/** Produces a paste-ready TSV template with stable column identifiers as headers. */
+export function exportSpreadsheetTemplate(
+  columns: ReadonlyArray<{ name: string; defaultValue?: unknown }>,
+  exampleRows: ReadonlyArray<Record<string, unknown>> = []
+): string {
+  const keys = columns.map((column) => column.name);
+  const defaults = Object.fromEntries(columns.map((column) => [column.name, column.defaultValue ?? '']));
+  return [keys.join('\t'), exportSpreadsheetClipboard(exampleRows.length ? exampleRows : [defaults], keys)].join('\n');
 }
 
 /** Maps a positional backend array error path (e.g. "items[4].tax_rate") to stable _rowId */

@@ -1,7 +1,6 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useMemo, useRef, useState } from 'react';
 import type { TableSchema } from '../../../ui-engine/core/schemas/table.schema';
 import type { ResolvedEnterpriseNav } from '../../../ui-engine/core/engines/nav-engine/types';
-import { Badge } from '../../../ui-engine/react/primitives/BadgeAvatar';
 import { Button } from '../../../ui-engine/react/primitives/Button';
 import { Card } from '../../../ui-engine/react/primitives/SurfacePrimitives';
 import { FormRenderer } from '../../../ui-engine/react/form/FormRenderer';
@@ -20,6 +19,31 @@ import { GeneralLedgerView } from './GeneralLedgerView';
 import { HealthcareModuleView, type PatientFilter } from './HealthcareModuleView';
 import { ClinicalImageObservationsView } from './ClinicalImageObservationsView';
 import { RecordDetailPageView } from './DetailViews';
+
+function parseEmployeeDelimitedFile(text: string): Record<string, string>[] {
+  const delimiter = text.split(/\r?\n/, 1)[0]?.includes('\t') ? '\t' : ',';
+  const records: string[][] = [];
+  let record: string[] = [];
+  let value = '';
+  let quoted = false;
+  const input = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  for (let i = 0; i < input.length; i += 1) {
+    const char = input[i];
+    if (char === '"') {
+      if (quoted && input[i + 1] === '"') { value += '"'; i += 1; }
+      else quoted = !quoted;
+    } else if (!quoted && char === delimiter) {
+      record.push(value); value = '';
+    } else if (!quoted && char === '\n') {
+      record.push(value); records.push(record); record = []; value = '';
+    } else value += char;
+  }
+  if (value || record.length) { record.push(value); records.push(record); }
+  const headers = records.shift()?.map((header) => header.trim().toLowerCase()) ?? [];
+  return records.filter((row) => row.some((cell) => cell.trim())).map((row) =>
+    Object.fromEntries(headers.map((header, index) => [header, row[index] ?? '']))
+  );
+}
 
 const ModuleContentInner: React.FC<{
   moduleId: YafeiModuleId;
@@ -70,14 +94,24 @@ const ModuleContentInner: React.FC<{
     () => (EMPLOYEES_TABLE_SCHEMA.data ?? []) as Array<Record<string, unknown>>
   );
   const [isAddingEmp, setIsAddingEmp] = useState(false);
+  const [employeeCriteria, setEmployeeCriteria] = useState<'all' | 'active'>('all');
+  const employeeImportInputRef = useRef<HTMLInputElement>(null);
 
   const liveEmployeeSchema = useMemo(
-    () => ({
-      ...EMPLOYEES_TABLE_SCHEMA,
-      privacyMasked: Boolean(privacyMask),
-      data: employeesData,
-    }),
-    [employeesData, privacyMask]
+    () => {
+      const toolbarActions = EMPLOYEES_TABLE_SCHEMA.toolbarActions?.map((action) =>
+        action.id === 'criteria'
+          ? { ...action, label: `Criteria: ${employeeCriteria === 'all' ? 'All' : 'Active'}` }
+          : action
+      );
+      return {
+        ...EMPLOYEES_TABLE_SCHEMA,
+        privacyMasked: Boolean(privacyMask),
+        toolbarActions,
+        data: employeesData.filter((employee) => employeeCriteria === 'all' || employee.workStatus === 'Active'),
+      };
+    },
+    [employeesData, employeeCriteria, privacyMask]
   );
 
   if (moduleId === 'healthcare') {
@@ -223,6 +257,11 @@ const ModuleContentInner: React.FC<{
                   name: String(payload.empName ?? `New Employee ${nextNum}`),
                   role: String(payload.role ?? 'Clinical Specialist'),
                   dept: String(payload.dept ?? 'General Medicine'),
+                  email: String(payload.email ?? `employee.${nextNum}@yafei-health.org`),
+                  mobilePhone: '+974 44000000',
+                  lastAppraisal: 'N/A',
+                  workStatus: 'Active',
+                  systemUserCreated: false,
                   employmentType: 'Full-Time',
                   gender: 'Female',
                   shift: 'Day Shift (08:00–17:00)',
@@ -263,27 +302,79 @@ const ModuleContentInner: React.FC<{
     }
 
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-[var(--uie-text-primary)] tracking-tight">
-                Employees
-              </h2>
-              <Badge tone="primary">{employeesData.length} Staff</Badge>
-            </div>
-            <p className="text-xs text-[var(--uie-text-muted)]">
-              Manage staff roster, shift assignments, and payroll status with unified filtering.
-            </p>
-          </div>
-        </div>
-        <Card>
+      <div className="space-y-3">
+        <input
+          ref={employeeImportInputRef}
+          type="file"
+          accept=".csv,.tsv,text/csv,text/tab-separated-values"
+          className="sr-only"
+          aria-label="Import employee roster"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (!file) return;
+            void file.text().then((content) => {
+              const records = parseEmployeeDelimitedFile(content);
+              const imported = records.flatMap((record, index) => {
+                const id = record['staff id'] || record['employee id'] || record.id || record.code;
+                const name = record['full name'] || record['employee name'] || record.name;
+                if (!id?.trim() || !name?.trim()) return [];
+                return [{
+                  id: id.trim(),
+                  name: name.trim(),
+                  dept: record.department || record.dept || 'Unassigned',
+                  role: record.role || record.designation || 'Staff',
+                  mobilePhone: record['mobile phone'] || record.phone || '',
+                  email: record.email || '',
+                  lastAppraisal: record['last appraisal'] || 'N/A',
+                  workStatus: 'Active',
+                  systemUserCreated: false,
+                  employmentType: 'Full-Time',
+                  gender: '',
+                  shift: '',
+                  location: '',
+                  leaveBal: '0d',
+                  payroll: 'Pending Approval',
+                  createdDate: new Date().toLocaleDateString(),
+                  _importRow: index + 2,
+                }];
+              });
+              if (imported.length === 0) {
+                onFormSubmitToast?.('No employee rows imported. Include Staff ID and Full Name columns.');
+                return;
+              }
+              const existingIds = new Set(employeesData.map((employee) => String(employee.id)));
+              const uniqueRows = imported.filter((employee) => !existingIds.has(String(employee.id)));
+              setEmployeesData((current) => [...uniqueRows, ...current]);
+              onFormSubmitToast?.(`Imported ${uniqueRows.length} employee${uniqueRows.length === 1 ? '' : 's'}${uniqueRows.length < imported.length ? `; skipped ${imported.length - uniqueRows.length} duplicate ID(s)` : ''}.`);
+            }).catch(() => onFormSubmitToast?.('Could not read that employee roster file.'));
+          }}
+        />
+        <Card className="yafei-directory-surface">
           <DataTableBlock
             schema={liveEmployeeSchema}
             onRefresh={() => onFormSubmitToast?.('Employee directory refreshed.')}
             onToolbarAction={(actId) => {
+              if (actId === 'criteria') {
+                setEmployeeCriteria((criteria) => criteria === 'all' ? 'active' : 'all');
+                return;
+              }
+              if (actId === 'import') {
+                employeeImportInputRef.current?.click();
+                return;
+              }
+              if (actId === 'generate-users') {
+                const createdCount = employeesData.filter((employee) => employee.workStatus === 'Active' && employee.systemUserCreated !== true).length;
+                setEmployeesData((current) => current.map((employee) => employee.workStatus === 'Active' ? { ...employee, systemUserCreated: true } : employee));
+                onFormSubmitToast?.(`${createdCount} employee system user${createdCount === 1 ? '' : 's'} generated.`);
+                return;
+              }
               if (actId === 'add-employee') {
                 setIsAddingEmp(true);
+                return;
+              }
+              if (actId === 'extra-fields') {
+                onFormSubmitToast?.('Use the Columns control to show or hide employee fields.');
                 return;
               }
               onFormSubmitToast?.(`Triggered Employee Directory action: ${actId}`);
@@ -291,11 +382,15 @@ const ModuleContentInner: React.FC<{
             onRowAction={(actId, row) => {
               const rowId = String(row.id ?? '');
               if (actId === 'edit') {
-                const nextPayroll = row.payroll === 'Verified' ? 'Pending Approval' : 'Verified';
-                setEmployeesData((prev) =>
-                  prev.map((item) => (String(item.id) === rowId ? { ...item, payroll: nextPayroll } : item))
-                );
-                onFormSubmitToast?.(`${String(row.name ?? rowId)} payroll marked ${nextPayroll}`);
+                setSelectedEmp(row);
+                return;
+              }
+              if (actId === 'email') {
+                onFormSubmitToast?.(`Email action prepared for ${String(row.email ?? row.name ?? rowId)}.`);
+                return;
+              }
+              if (actId === 'documents') {
+                onFormSubmitToast?.(`Employee documents opened for ${String(row.name ?? rowId)}.`);
                 return;
               }
               if (actId === 'delete') {

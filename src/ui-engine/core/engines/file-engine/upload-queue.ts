@@ -1,6 +1,21 @@
 import { BlobUrlRegistry } from './blob-registry';
 import { verifyFileMagicSignature } from './magic-bytes';
 
+const PREVIEW_MIME_BY_EXTENSION: Record<string, string> = {
+  '.pdf': 'application/pdf', '.csv': 'text/csv', '.json': 'application/json', '.txt': 'text/plain',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.svg': 'image/svg+xml', '.bmp': 'image/bmp', '.tif': 'image/tiff', '.tiff': 'image/tiff',
+  '.md': 'text/markdown', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mkv': 'video/x-matroska',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.flac': 'audio/flac',
+};
+const TEXT_PREVIEW_MIMES = new Set([
+  'application/json', 'application/xml', 'application/javascript', 'application/x-yaml',
+]);
+const TEXT_PREVIEW_EXTENSIONS = new Set([
+  '.csv', '.txt', '.md', '.log', '.json', '.xml', '.yaml', '.yml', '.js', '.jsx', '.ts', '.tsx',
+  '.css', '.html', '.htm', '.sql', '.sh', '.ps1', '.py', '.java', '.c', '.h', '.cpp', '.rs',
+  '.go', '.toml', '.ini', '.env', '.rtf',
+]);
+
 export type UploadStatus =
   | 'queued'
   | 'uploading'
@@ -19,6 +34,7 @@ export interface FileQueueItem {
   status: UploadStatus;
   progressPct: number;
   previewUrl?: string;
+  textContent?: string;
   remoteId?: string;
   error?: string;
   slotId?: string;
@@ -50,6 +66,8 @@ export class FileUploadQueue {
       verifyMagicBytes?: boolean;
       accept?: string[];
       maxSizeBytes?: number;
+      minSizeBytes?: number;
+      maxFiles?: number;
       hooks?: UploadRunnerHooks;
     } = {}
   ) {}
@@ -68,7 +86,19 @@ export class FileUploadQueue {
       if (this.destroyed) return;
       const id = `f_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-      if (this.options.maxSizeBytes && file.size > this.options.maxSizeBytes) {
+      if (this.options.maxFiles !== undefined && this.items.filter((item) => !['cancelled', 'failed'].includes(item.status)).length >= this.options.maxFiles) {
+        this.items = [...this.items, { id, name: file.name, size: file.size, mime: file.type || 'application/octet-stream', status: 'failed', progressPct: 0, error: `You can upload up to ${this.options.maxFiles} file${this.options.maxFiles === 1 ? '' : 's'}.`, slotId }];
+        this.emit();
+        continue;
+      }
+
+      if (this.options.minSizeBytes !== undefined && file.size < this.options.minSizeBytes) {
+        this.items = [...this.items, { id, name: file.name, size: file.size, mime: file.type || 'application/octet-stream', status: 'failed', progressPct: 0, error: `File is smaller than the minimum size (${Math.ceil(this.options.minSizeBytes / 1024)} KB).`, slotId }];
+        this.emit();
+        continue;
+      }
+
+      if (this.options.maxSizeBytes !== undefined && file.size > this.options.maxSizeBytes) {
         this.items = [
           ...this.items,
           {
@@ -108,9 +138,24 @@ export class FileUploadQueue {
         }
       }
 
-      const previewUrl = file.type.startsWith('image/')
-        ? this.blobRegistry.create(id, file)
-        : undefined;
+      const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? '';
+      const mime = file.type || PREVIEW_MIME_BY_EXTENSION[extension] || 'application/octet-stream';
+      // Keep a local object URL for every accepted format so renderer plugins can
+      // fetch/decode binary formats (Office, archives, CAD, etc.) without needing
+      // a second copy of the original File in the form value.
+      const previewUrl = this.blobRegistry.create(id, file);
+      let textContent: string | undefined;
+      if (
+        file.size <= 1024 * 1024 &&
+        (mime.startsWith('text/') || TEXT_PREVIEW_MIMES.has(mime) || TEXT_PREVIEW_EXTENSIONS.has(extension))
+      ) {
+        try {
+          textContent = await file.text();
+        } catch {
+          textContent = undefined;
+        }
+        if (this.destroyed) return;
+      }
 
       this.filesMap.set(id, file);
       this.items = [
@@ -119,10 +164,11 @@ export class FileUploadQueue {
           id,
           name: file.name,
           size: file.size,
-          mime: file.type || 'application/octet-stream',
+          mime,
           status: 'queued',
           progressPct: 0,
           previewUrl,
+          textContent,
           slotId,
         },
       ];

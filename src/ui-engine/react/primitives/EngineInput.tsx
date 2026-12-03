@@ -77,7 +77,7 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
           aria-invalid={error || rest['aria-invalid']}
           className={`uie-input-base ${sizeCls} ${variantCls} ${
             error ? 'uie-input-error' : ''
-          } ${className}`}
+          } ${wrapperClassName} ${className}`}
           {...rest}
         />
       );
@@ -87,7 +87,7 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
       <div
         className={`uie-input-base ${sizeCls} ${variantCls} uie-input-group relative items-center !p-0 ${
           error ? 'uie-input-error' : ''
-        } ${disabled || readOnly ? 'cursor-not-allowed' : ''} ${wrapperClassName}`}
+        } ${disabled ? 'cursor-not-allowed' : ''} ${wrapperClassName}`}
       >
         {leadingIcon && <span className="uie-input-affix shrink-0">{leadingIcon}</span>}
         <input
@@ -278,6 +278,15 @@ export interface EngineCheckboxProps {
   disabled?: boolean;
   className?: string;
   id?: string;
+  /** Local appearance overrides; omitted values inherit the UI-engine form tokens. */
+  appearance?: {
+    checkedColor?: string;
+    markColor?: string;
+    surfaceColor?: string;
+    borderColor?: string;
+    sizePx?: number;
+    radiusPx?: number;
+  };
 }
 
 /**
@@ -293,6 +302,7 @@ export const EngineCheckbox: React.FC<EngineCheckboxProps> = ({
   disabled = false,
   className = '',
   id,
+  appearance,
 }) => {
   const autoId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -321,16 +331,13 @@ export const EngineCheckbox: React.FC<EngineCheckboxProps> = ({
         />
         <span
           aria-hidden="true"
-          className={`w-4 h-4 rounded-[4px] border inline-flex items-center justify-center transition-colors peer-focus-visible:outline peer-focus-visible:outline-[var(--uie-focus-width,2px)] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--uie-focus-border-color,var(--uie-accent-primary))] ${
-            checked || indeterminate
-              ? 'bg-[var(--uie-accent-primary)] border-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]'
-              : 'bg-[var(--uie-bg-surface)] border-[var(--uie-border-strong)] hover:border-[var(--uie-accent-primary)]'
-          }`}
+          style={{ width: appearance?.sizePx ?? 'var(--uie-checkbox-size,16px)', height: appearance?.sizePx ?? 'var(--uie-checkbox-size,16px)', borderRadius: appearance?.radiusPx ?? 'var(--uie-checkbox-radius,4px)', backgroundColor: checked || indeterminate ? appearance?.checkedColor ?? 'var(--uie-checkbox-checked,var(--uie-accent-primary))' : appearance?.surfaceColor ?? 'var(--uie-checkbox-surface,var(--uie-bg-surface))', borderColor: checked || indeterminate ? appearance?.checkedColor ?? 'var(--uie-checkbox-checked,var(--uie-accent-primary))' : appearance?.borderColor ?? 'var(--uie-checkbox-border,var(--uie-border-strong))', color: appearance?.markColor ?? 'var(--uie-checkbox-mark,var(--uie-on-accent))' }}
+          className="uie-checkbox-indicator relative inline-flex shrink-0 items-center justify-center border transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--uie-focus-border-color,var(--uie-accent-primary))]"
         >
           {indeterminate ? (
-            <Minus className="w-2.5 h-2.5 stroke-[3]" />
+            <Minus className="uie-checkbox-mark w-[72%] h-[72%] stroke-[3]" />
           ) : checked ? (
-            <Check className="w-2.5 h-2.5 stroke-[3]" />
+            <Check className="uie-checkbox-mark w-[72%] h-[72%] stroke-[3]" />
           ) : null}
         </span>
       </span>

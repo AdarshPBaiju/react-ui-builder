@@ -101,6 +101,39 @@ describe('Async Race, Select Engine, Phone Engine & Tree Engine', () => {
     expect(onChange).toHaveBeenCalledWith(null, { discrete: true });
   });
 
+  it('keeps a multi-select capped at the developer limit while selected chips remain removable', () => {
+    const onChange = vi.fn();
+    render(
+      <UIControlProvider config={uiControlConfig}>
+        <AdvancedSelectField
+          field={{ kind: 'field', name: 'teams', type: 'multi-select', label: 'Teams', selectConfig: { maxSelections: 1 }, options: [{ label: 'Alpha', value: 'a' }, { label: 'Beta', value: 'b' }] }}
+          path="teams" value={['a']} onChange={onChange} onBlur={() => {}} disabled={false} readOnly={false}
+          hasError={false} variantClass="uie-input-base" inputId="teams-id" ruleContext={{ values: {} }}
+        />
+      </UIControlProvider>
+    );
+    fireEvent.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('option', { name: 'Beta' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    expect(onChange).toHaveBeenCalledWith([], { discrete: true });
+  });
+
+  it('submits indexed choices as one ordered array field', () => {
+    const onChange = vi.fn();
+    render(
+      <UIControlProvider config={uiControlConfig}>
+        <AdvancedSelectField
+          field={{ kind: 'field', name: 'reviewers', type: 'multi-select', label: 'Reviewers', selectConfig: { maxSelections: 4, outputFormat: 'indexed' }, options: [{ label: 'Ari', value: 'ari' }, { label: 'Bea', value: 'bea' }] }}
+          path="reviewers" value={[]} onChange={onChange} onBlur={() => {}} disabled={false} readOnly={false}
+          hasError={false} variantClass="uie-input-base" inputId="reviewers-id" ruleContext={{ values: {} }}
+        />
+      </UIControlProvider>
+    );
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Ari' }));
+    expect(onChange).toHaveBeenCalledWith([{ index: 0, value: 'ari' }], { discrete: true });
+  });
+
   it('parses international phone pastes and evaluates TreeEngine tri-state cascade', () => {
     const phone = parsePhoneInput('+91 98765-43210', 'US');
     expect(phone.country).toBe('IN');

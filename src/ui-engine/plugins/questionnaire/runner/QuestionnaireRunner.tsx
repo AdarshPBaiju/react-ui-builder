@@ -194,7 +194,7 @@ export const QuestionnaireRunner: React.FC<QuestionnaireRunnerProps> = ({
                         );
                       }
                     }}
-                    className={`w-full text-left rounded-[var(--uie-radius-md)] border transition-all flex items-center justify-between gap-2 ${touchPad} ${
+                    className={`w-full text-left rounded-[var(--uie-radius-md)] border transition-colors transition-shadow duration-150 flex items-center justify-between gap-2 ${touchPad} ${
                       active
                         ? 'border-[var(--uie-accent-primary)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold'
                         : 'border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:border-[var(--uie-accent-primary)]/60 text-[var(--uie-text-primary)]'
@@ -237,7 +237,7 @@ export const QuestionnaireRunner: React.FC<QuestionnaireRunnerProps> = ({
                         : [...withoutExclusive, opt.value];
                       store.setAnswer(answerKey, next);
                     }}
-                    className={`w-full text-left rounded-[var(--uie-radius-md)] border transition-all flex items-center justify-between gap-2 ${touchPad} ${
+                    className={`w-full text-left rounded-[var(--uie-radius-md)] border transition-colors transition-shadow duration-150 flex items-center justify-between gap-2 ${touchPad} ${
                       checked
                         ? 'border-[var(--uie-accent-primary)] bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold'
                         : 'border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] text-[var(--uie-text-primary)]'

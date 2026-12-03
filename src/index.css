@@ -6,6 +6,7 @@
 @import "./ui-engine/styles/surfaces.css";
 @import "./ui-engine/styles/loading.css";
 @import "./ui-engine/styles/scrollbars.css";
+@import "./ui-engine/styles/directory.css";
 
 @layer components {
   .commerce { --shop-ink: #29332d; --shop-muted: #66716a; --shop-paper: #f7f6f1; --shop-accent: #a44932; --shop-line: #deded5; background: var(--shop-paper); color: var(--shop-ink); min-height: 100vh; font-family: var(--uie-font-sans); }
@@ -86,3 +87,5 @@
   @media(max-width:640px) { .commerce-announcement { font-size:10px; } .commerce-nav { height:62px; padding:0 14px; gap:8px; } .commerce-nav nav { display:none; } .commerce-nav-left,.commerce-nav-right { gap:6px; } .commerce-back span,.commerce-cart-button span,.commerce-search { display:none; } .commerce-wordmark { font-size:12px; } .commerce-hero { height:76svh; min-height:540px; } .commerce-hero>img { object-position:58% center; } .commerce-hero:after { background:linear-gradient(90deg,#18201dbb,#18201d30); } .commerce-hero-copy { left:24px; right:20px; } .commerce-hero h1 { font-size:58px; } .commerce-hero-copy p { max-width:320px; font-size:13px; } .commerce-hero-foot { left:18px; right:18px; font-size:9px; } .commerce-note { padding:68px 24px; } .commerce-collection { padding:0 16px 68px; } .commerce-section-head { align-items:start; gap:12px; } .commerce-section-head h2 { font-size:31px; } .commerce-section-head p { max-width:270px; line-height:1.6; } .commerce-grid { gap:22px 10px; } .commerce-product-meta { font-size:10px; } .commerce-product-meta h3 { font-size:11px; } .commerce-product-meta p { font-size:10px; } .commerce-add { opacity:1; transform:none; height:32px; padding:0 8px; font-size:10px; } .commerce-story { grid-template-columns:1fr; } .commerce-story>img { min-height:280px; max-height:350px; } .commerce-story>div { padding:38px 24px 48px; } .commerce-service { padding:22px 24px; flex-direction:column; gap:16px; } .commerce-footer { align-items:flex-start; flex-direction:column; padding:28px 24px; gap:10px; } }
   @media(prefers-reduced-motion:reduce) { .commerce *, .commerce *:before,.commerce *:after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
 }
+
+.yafei-directory-surface { border:0!important; border-radius:4px!important; padding:12px!important; box-shadow:var(--uie-shadow-sm)!important; }

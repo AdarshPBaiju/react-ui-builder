@@ -114,6 +114,15 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    [data-uie-mode] *,
+    [data-uie-mode] *::before,
+    [data-uie-mode] *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+
     .uie-overlay-backdrop,
     .uie-modal-panel,
     .uie-drawer-panel {
@@ -740,4 +749,23 @@
     width: min(300px, calc(100vw - 2rem));
   }
 
+}
+
+@layer ui-engine {
+  /* A composite field has one focus boundary around the whole control. */
+  .uie-input-group:has(.uie-input-el:focus-visible), .uie-search-box:has(input:focus-visible) {
+    outline:2px solid var(--uie-focus-border-color, var(--uie-accent-primary));
+    outline-offset:2px;
+    transition:none;
+  }
+  .uie-input-group .uie-input-el:focus, .uie-input-group .uie-input-el:focus-visible {
+    border:0;
+    outline:0!important;
+    box-shadow:none;
+  }
+  .uie-input-el::-webkit-search-cancel-button, .uie-input-el::-webkit-search-decoration {
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  .uie-input-affix > svg, .uie-input-hint > svg { flex-shrink:0; }
 }

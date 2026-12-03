@@ -12,6 +12,16 @@ import { EditableGridForm } from '../react/form/EditableGridForm';
 import { ErrorStepperBar, WarningAcknowledgeBar } from '../react/form/errors/ErrorStepperBar';
 
 describe('Phase 2: Enterprise DataTable, ColumnChooser, EditableGridForm & RowEditor', () => {
+  it('exports the selected visible table rows as clipboard-ready TSV with normalized cell boundaries', () => {
+    const store = new TableStore({
+      id: 'tsv-copy', mode: 'fe', enableRowSelection: true,
+      columns: [{ id: 'name', header: 'Name' }, { id: 'note', header: 'Note' }],
+      data: [{ id: 'a', name: 'A\tB', note: 'line\none' }, { id: 'b', name: 'Second', note: 'kept' }],
+    });
+    store.toggleRowSelection('a');
+    expect(store.exportTsv('selected')).toBe('Name\tNote\nA B\tline one');
+  });
+
   it('controls table header visibility and computes sparse BE fields projection', () => {
     const store = new TableStore({
       id: 'inv-table',

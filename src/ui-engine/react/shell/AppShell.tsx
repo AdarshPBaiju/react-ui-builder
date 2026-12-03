@@ -76,6 +76,32 @@ export interface SidebarAppearance {
   glowColor?: string;
 }
 
+/** Controls and state supplied to custom shell render functions. */
+export interface AppShellRenderContext {
+  brandTitle: string;
+  brandSubtitle?: string;
+  brandLogo?: React.ReactNode;
+  navItems: NavItem[];
+  activeNavId: string;
+  onSelectNav: (id: string) => void;
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
+  mobileSidebarOpen: boolean;
+  setMobileSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  onOpenControlDrawer?: () => void;
+  onOpenSearch?: () => void;
+  onOpenNotifications?: () => void;
+  searchPlaceholder?: string;
+  statusPill?: { label: string; tone?: BadgeTone };
+  notificationCount?: number;
+  userProfile?: { name: string; role?: string; avatarSrc?: string };
+  userMenuContent?: React.ReactNode;
+  workspaceSwitcher?: WorkspaceSwitcherConfig;
+  contextSegments?: ContextSegment[];
+  headerExtras?: React.ReactNode;
+  sidebarFooterExtras?: React.ReactNode;
+}
+
 export interface AppShellProps {
   brandTitle: string;
   brandSubtitle?: string;
@@ -100,6 +126,19 @@ export interface AppShellProps {
   telemetryStatus?: { label: string; version?: string; active?: boolean };
   sidebarFooterExtras?: React.ReactNode;
   headerExtras?: React.ReactNode;
+  /** Override the built-in responsive header while keeping the shell's focus and outside-click handling. */
+  renderHeader?: (context: AppShellRenderContext) => React.ReactNode;
+  /** Override the built-in sidebar tree while keeping the shell's mobile drawer and resize frame. */
+  renderSidebar?: (context: AppShellRenderContext) => React.ReactNode;
+  /** Override the built-in responsive context selectors. */
+  renderContextBar?: (context: AppShellRenderContext) => React.ReactNode;
+  /** Override the built-in mobile, primary, secondary, and tab navigation rows. */
+  renderNavigation?: (context: AppShellRenderContext) => React.ReactNode;
+  /** Style outer shell regions directly; useful alongside custom render functions. */
+  headerStyle?: React.CSSProperties;
+  sidebarStyle?: React.CSSProperties;
+  contextBarStyle?: React.CSSProperties;
+  mainStyle?: React.CSSProperties;
   maxWidthOverride?: 'full' | '7xl' | '5xl' | '3xl';
   /** Enables synchronized horizontal multi-level top navigation derived from sidebar tree */
   hierarchicalTopNav?: boolean;
@@ -228,6 +267,14 @@ export const AppShell: React.FC<AppShellProps> = ({
   telemetryStatus,
   sidebarFooterExtras,
   headerExtras,
+  renderHeader,
+  renderSidebar,
+  renderContextBar,
+  renderNavigation,
+  headerStyle,
+  sidebarStyle,
+  contextBarStyle,
+  mainStyle,
   maxWidthOverride,
   hierarchicalTopNav = false,
   children,
@@ -318,6 +365,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [allExpanded, setAllExpanded] = useState(false);
   const [openSegmentId, setOpenSegmentId] = useState<string | null>(null);
+  const [mobileContextOpen, setMobileContextOpen] = useState(false);
   const [segSearch, setSegSearch] = useState('');
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [flyoutItemId, setFlyoutItemId] = useState<string | null>(null);
@@ -660,7 +708,36 @@ export const AppShell: React.FC<AppShellProps> = ({
     </>
   );
 
+  const renderContext: AppShellRenderContext = {
+    brandTitle,
+    brandSubtitle,
+    brandLogo,
+    navItems,
+    activeNavId,
+    onSelectNav,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    mobileSidebarOpen,
+    setMobileSidebarOpen,
+    onOpenControlDrawer,
+    onOpenSearch,
+    onOpenNotifications,
+    searchPlaceholder,
+    statusPill,
+    notificationCount,
+    userProfile,
+    userMenuContent,
+    workspaceSwitcher,
+    contextSegments,
+    headerExtras,
+    sidebarFooterExtras,
+  };
+
   const lockViewportShell = resolved.shell.stickyHeader;
+  const mobileContextSummary = [
+    workspaceSwitcher?.label,
+    ...(contextSegments ?? []).map((seg) => seg.valueLabel),
+  ].filter(Boolean).join(' · ');
 
   return (
     <div
@@ -675,7 +752,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         className={`uie-no-print border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] px-2.5 sm:px-4 h-14 shrink-0 flex flex-nowrap items-center justify-between gap-x-2 gap-y-0 ${
           lockViewportShell ? 'sticky top-0 sm:relative z-30' : 'relative z-20'
         }`}
+        style={headerStyle}
       >
+        {renderHeader ? renderHeader(renderContext) : <>
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             {brandLogo}
@@ -898,28 +977,69 @@ export const AppShell: React.FC<AppShellProps> = ({
             </div>
           )}
         </div>
+        </>}
       </header>
 
-      {contextSegments && contextSegments.length > 0 && (
-        <nav aria-label="Workspace context" className="uie-no-print xl:hidden grid grid-cols-2 gap-2 px-3 py-2 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)]">
-          {contextSegments.map((seg) => (
-            <div key={seg.id} className="min-w-0">
-              <div className="mb-1 truncate text-[11px] font-medium text-[var(--uie-text-muted)]">{seg.label}</div>
-              <StyledSelect
-                ariaLabel={`${seg.label} selection`}
-                value={seg.selectedId}
-                options={seg.options.map((option) => ({
-                  value: option.id,
-                  label: option.label,
-                  description: option.description,
-                }))}
-                onChange={seg.onSelect}
-                searchable={seg.options.length > 6}
-                leadingIcon={seg.icon}
-                className="w-full min-w-0"
-              />
+      {(contextSegments?.length || workspaceSwitcher) && (
+        <nav
+          aria-label="Workspace context"
+          className={`uie-no-print xl:hidden px-3 ${mobileContextOpen ? 'py-2' : 'py-1'} border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] ${
+            lockViewportShell ? 'sticky top-14 z-20 sm:static' : ''
+          }`}
+          style={contextBarStyle}
+        >
+          {renderContextBar ? renderContextBar(renderContext) : <>
+          <EngineButton
+            type="button"
+            aria-label={`Workspace context: ${mobileContextSummary}`}
+            aria-expanded={mobileContextOpen}
+            aria-controls="app-shell-mobile-context-controls"
+            onClick={() => setMobileContextOpen((open) => !open)}
+            className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-[var(--uie-radius-sm)] px-1 text-left"
+          >
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--uie-text-muted)]">
+              {workspaceSwitcher && !contextSegments?.length ? 'Workspace' : 'Context'}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--uie-text-primary)]">
+              {mobileContextSummary}
+            </span>
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-[var(--uie-text-muted)] transition-transform ${mobileContextOpen ? 'rotate-180' : ''}`} />
+          </EngineButton>
+          {mobileContextOpen && (
+            <div id="app-shell-mobile-context-controls" className="mt-2 space-y-2">
+              {workspaceSwitcher && (
+                <div className="rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] px-2.5 py-2">
+                  <div className="text-[11px] font-semibold text-[var(--uie-text-primary)]">{workspaceSwitcher.label}</div>
+                  {workspaceSwitcher.sublabel && (
+                    <div className="mt-0.5 text-[10px] text-[var(--uie-text-muted)]">{workspaceSwitcher.sublabel}</div>
+                  )}
+                </div>
+              )}
+              {contextSegments && contextSegments.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {contextSegments.map((seg) => (
+                    <div key={seg.id} className="min-w-0">
+                      <div className="mb-1 truncate text-[11px] font-medium text-[var(--uie-text-muted)]">{seg.label}</div>
+                      <StyledSelect
+                        ariaLabel={`${seg.label} selection`}
+                        value={seg.selectedId}
+                        options={seg.options.map((option) => ({
+                          value: option.id,
+                          label: option.label,
+                          description: option.description,
+                        }))}
+                        onChange={seg.onSelect}
+                        searchable={seg.options.length > 6}
+                        leadingIcon={seg.icon}
+                        className="w-full min-w-0"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
+          )}
+          </>}
         </nav>
       )}
 
@@ -943,6 +1063,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               width: sidebarCollapsed ? 68 : sidebarWidth,
               background: sidebarAppearance?.backgroundGradient,
               color: sidebarAppearance?.textColor,
+              ...sidebarStyle,
             }}
             className={`uie-no-print ${mobileSidebarOpen ? 'fixed top-14 bottom-0 left-0 z-40 flex max-w-[85vw]' : 'hidden'} sm:relative sm:top-auto sm:bottom-auto sm:left-auto sm:z-auto sm:flex overflow-hidden ${
               lockViewportShell
@@ -956,6 +1077,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               sidebarCollapsed ? 'p-2' : 'p-3'
             }`}
           >
+            {renderSidebar ? renderSidebar(renderContext) : <>
             {customTheme && sidebarAppearance?.navigationStyle !== 'flat' && (
               <div
                 aria-hidden="true"
@@ -1216,10 +1338,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {flyoutItem.children?.map((child) => renderTreeNode(child, 2))}
               </div>
             )}
+            </>}
           </aside>
         )}
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          {renderNavigation ? renderNavigation(renderContext) : <>
           {topNavLevels && mobileNavigation.root && (
             <nav aria-label="Mobile page navigation" className="uie-no-print sm:hidden grid grid-cols-2 gap-2 p-3 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] shrink-0">
               <div className={mobileNavigation.pages.length ? 'min-w-0' : 'min-w-0 col-span-full'}>
@@ -1388,11 +1512,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               )}
             </div>
           )}
+          </>}
 
           <main
             className={`flex-1 min-w-0 p-4 md:p-6 ${
               lockViewportShell ? 'sm:overflow-y-auto uie-scroll-thin overscroll-y-contain print:overflow-visible' : ''
             }`}
+            style={mainStyle}
           >
             <div className={`mx-auto ${maxWidthClass}`}>{children}</div>
           </main>

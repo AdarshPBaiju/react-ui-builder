@@ -730,7 +730,7 @@ export const PredefinedQuickFiltersBar: React.FC<{
               key={def.id}
               aria-pressed={active}
               onClick={() => onChange(def.id, active ? undefined : true)}
-              className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-[var(--uie-radius-pill)] text-xs font-semibold border transition-all ${
+              className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-[var(--uie-radius-pill)] text-xs font-semibold border transition-colors transition-shadow duration-150 ${
                 active
                   ? 'border-[var(--uie-accent-primary)] bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)] shadow-sm'
                   : 'border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] text-[var(--uie-text-secondary)] hover:border-[var(--uie-accent-primary)] hover:text-[var(--uie-text-primary)]'
@@ -1214,7 +1214,7 @@ export const UnifiedFilterModalTrigger: React.FC<{
   const isWideGrid = visibleDefinitions.length >= 4 || definitions.length >= 4;
 
   return (
-    <div className="relative inline-flex">
+    <div className="uie-control-trigger relative inline-flex">
       <EngineButton
         ref={anchorRef}
         aria-haspopup="dialog"

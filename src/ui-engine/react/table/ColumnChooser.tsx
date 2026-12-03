@@ -7,6 +7,7 @@ import { EngineCheckbox, EngineInput } from '../primitives/EngineInput';
 
 export const ColumnChooser: React.FC<{
   store: TableStore<any>;
+  label?: string;
   columnOrder: string[];
   visibleColumnIds: string[];
   pinnedLeftIds: string[];
@@ -16,6 +17,7 @@ export const ColumnChooser: React.FC<{
   enableColumnPinning?: boolean;
 }> = ({
   store,
+  label,
   columnOrder,
   visibleColumnIds,
   pinnedLeftIds,
@@ -51,7 +53,7 @@ export const ColumnChooser: React.FC<{
   }, [cols]);
 
   return (
-    <div ref={anchorRef} className="relative">
+    <div data-toolbar-item="columns" ref={anchorRef} className="uie-control-trigger relative">
       <Button
         size="sm"
         variant="outline"
@@ -59,7 +61,7 @@ export const ColumnChooser: React.FC<{
         leftIcon={<Columns3 className="w-3.5 h-3.5" />}
         onClick={() => setOpen((o) => !o)}
       >
-        Columns ({visibleColumnIds.length}/{cols.length})
+        {label ?? `Columns (${visibleColumnIds.length}/${cols.length})`}
       </Button>
 
       <AnchoredPopover

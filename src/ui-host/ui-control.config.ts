@@ -196,6 +196,8 @@ export const uiControlConfig: UIControlConfig = {
       defaultMode: 'drawer-right',
       defaultWidthPx: 720,
       resizable: true,
+      allowPlacementChange: true,
+      placements: ['left', 'right', 'bottom', 'fullscreen'],
       showFilmstrip: true,
       showMetadataRail: true,
       allowDownloadByDefault: true,

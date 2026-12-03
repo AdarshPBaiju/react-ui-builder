@@ -1,5 +1,13 @@
 @layer ui-engine {
   :where([data-uie-root], :root) {
+    --uie-directory-accent: #009fb5;
+    --uie-directory-link: #006b7d;
+    --uie-directory-header: #a9dce2;
+    --uie-directory-stripe: #eff9fa;
+    --uie-directory-hover: #dff2f4;
+    --uie-directory-line: #d7dfe1;
+    --uie-directory-paper: #ffffff;
+    --uie-directory-ink: #123940;
     /* Palette defaults — dynamically overridden at runtime by color-engine */
     --uie-bg-canvas: #f8fafc;
     --uie-bg-surface: #ffffff;

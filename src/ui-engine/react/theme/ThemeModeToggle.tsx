@@ -87,7 +87,7 @@ export const ThemeModeToggle: React.FC<{
             aria-label={m.short}
             title={titleText}
             onClick={() => setThemeMode(m.id)}
-            className={`inline-flex items-center justify-center gap-1 h-7 px-2 rounded-[calc(var(--uie-radius-sm)-2px)] text-[11px] leading-none transition-all ${
+            className={`inline-flex items-center justify-center gap-1 h-7 px-2 rounded-[calc(var(--uie-radius-sm)-2px)] text-[11px] leading-none transition-colors transition-shadow duration-150 ${
               active
                 ? 'bg-[var(--uie-bg-surface)] text-[var(--uie-accent-primary)] font-semibold shadow-[var(--uie-shadow-sm)] border border-[var(--uie-border-subtle)]'
                 : 'text-[var(--uie-text-secondary)] hover:text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-hover)]/60 font-medium border border-transparent'

@@ -213,6 +213,8 @@ export interface FileAndViewerControlConfig {
     defaultMode: 'drawer-right' | 'drawer-split' | 'modal-fullscreen';
     defaultWidthPx: number;
     resizable: boolean;
+    allowPlacementChange?: boolean;
+    placements?: Array<'left' | 'right' | 'bottom' | 'fullscreen'>;
     showFilmstrip: boolean;
     showMetadataRail: boolean;
     allowDownloadByDefault: boolean;
@@ -298,6 +300,17 @@ export interface UIControlSlice {
     focusShadowEnabled?: boolean;
     /** Global horizontal inner padding inside inputs in px (default 14) */
     inputPaddingX?: number;
+    /** Checkbox selection surface; defaults to the active accent token. */
+    checkboxCheckedColor?: string;
+    /** Checkbox tick and indeterminate mark; defaults to the active on-accent token. */
+    checkboxMarkColor?: string;
+    /** Checkbox unchecked fill; defaults to the active surface token. */
+    checkboxSurfaceColor?: string;
+    /** Checkbox outline at rest; defaults to the active strong border token. */
+    checkboxBorderColor?: string;
+    /** Shared checkbox geometry, in CSS pixels. */
+    checkboxSizePx?: number;
+    checkboxRadiusPx?: number;
     /** International phone country trigger display mode: 'both' | 'icon' | 'code' (default 'both') */
     phoneDisplayMode?: 'both' | 'icon' | 'code';
     labelPlacement: LabelPlacement;

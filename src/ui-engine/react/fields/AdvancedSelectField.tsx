@@ -20,6 +20,26 @@ import { EngineInput } from '../primitives/EngineInput';
 const VIRTUAL_ROW_PX = 40;
 const VIRTUAL_OVERSCAN = 6;
 
+type MultiSelectValue = string | number | boolean | null;
+
+function normalizeMultiSelection(value: unknown): MultiSelectValue[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (entry === null || typeof entry === 'boolean' || typeof entry === 'string' || typeof entry === 'number') return [entry];
+    if (entry && typeof entry === 'object' && 'value' in entry) {
+      const item = (entry as { value?: unknown }).value;
+      return item === null || typeof item === 'boolean' || typeof item === 'string' || typeof item === 'number' ? [item] : [];
+    }
+    return [];
+  });
+}
+
+function serializeMultiSelection(field: FieldComponentProps['field'], values: MultiSelectValue[]): unknown[] {
+  return field.selectConfig?.outputFormat === 'indexed'
+    ? values.map((selectedValue, index) => ({ index, value: selectedValue }))
+    : values;
+}
+
 const HighlightText: React.FC<{ text: string; query: string; enabled: boolean }> = ({
   text,
   query,
@@ -122,8 +142,8 @@ export const AdvancedSelectField: React.FC<
     return map;
   }, [combinedPool]);
 
-  const selectedArray = useMemo<Array<string | number>>(() => {
-    if (isMulti) return Array.isArray(value) ? (value as Array<string | number>) : [];
+  const selectedArray = useMemo<MultiSelectValue[]>(() => {
+    if (isMulti) return normalizeMultiSelection(value);
     return value !== null && value !== undefined && value !== '' && typeof value !== 'boolean'
       ? [value as string | number]
       : [];
@@ -132,13 +152,13 @@ export const AdvancedSelectField: React.FC<
   // Smart hydration: only run resolveByIds when selected IDs are genuinely missing from loaded & cached maps
   useEffect(() => {
     if (selectedArray.length === 0) return;
-    const missing = selectedArray.filter(
-      (id) => !optionByValueMap.has(id) && !hydratedMap.has(id)
+    const missing = selectedArray.filter((id): id is string | number =>
+      (typeof id === 'string' || typeof id === 'number') && !optionByValueMap.has(id) && !hydratedMap.has(id)
     );
     if (missing.length === 0) return;
 
     let cancelled = false;
-    void hydrateMissingSelectedOptions(selectedArray, combinedPool, source.resolveByIds).then(
+    void hydrateMissingSelectedOptions(missing, combinedPool, source.resolveByIds).then(
       (nextMap) => {
         if (!cancelled) {
           setHydratedMap((prev) => {
@@ -312,10 +332,14 @@ export const AdvancedSelectField: React.FC<
 
   const handleSelectOption = (opt: SelectOption) => {
     if (isMulti) {
-      const arr = Array.isArray(value) ? [...value] : [];
+      const arr = [...selectedArray];
       const exists = arr.includes(opt.value);
+      const maxSelections = field.selectConfig?.maxSelections;
+      const minSelections = Math.max(0, field.selectConfig?.minSelections ?? 0);
+      if (!exists && typeof maxSelections === 'number' && maxSelections >= 0 && arr.length >= maxSelections) return;
+      if (exists && arr.length - 1 < minSelections) return;
       const next = exists ? arr.filter((v) => v !== opt.value) : [...arr, opt.value];
-      onChange(next, { discrete: true });
+      onChange(serializeMultiSelection(field, next), { discrete: true });
     } else {
       onChange(opt.value, { discrete: true });
       store.setOpen(false);
@@ -362,8 +386,9 @@ export const AdvancedSelectField: React.FC<
         handleSelectOption(entry.option);
       }
     } else if (e.key === 'Backspace' && isMulti && snap.query === '' && selectedArray.length > 0) {
+      if (selectedArray.length <= Math.max(0, field.selectConfig?.minSelections ?? 0)) return;
       const next = selectedArray.slice(0, -1);
-      onChange(next, { discrete: true });
+      onChange(serializeMultiSelection(field, next), { discrete: true });
     }
   };
 
@@ -387,13 +412,13 @@ export const AdvancedSelectField: React.FC<
 
   const selectedLabel = () => {
     if (isMulti) {
-      const arr = Array.isArray(value) ? value : [];
+      const arr = selectedArray;
       if (arr.length === 0) return null;
       return (
         <div className="flex flex-wrap gap-1 py-0.5">
           {arr.map((v) => {
             const opt =
-              (typeof v !== 'boolean' ? hydratedMap.get(v) ?? optionByValueMap.get(v) : undefined);
+              (typeof v === 'string' || typeof v === 'number' ? hydratedMap.get(v) ?? optionByValueMap.get(v) : undefined);
             return (
               <span
                 key={String(v)}
@@ -410,11 +435,13 @@ export const AdvancedSelectField: React.FC<
                 {!disabled && !readOnly && (
                   <EngineButton
                     type="button"
-                    aria-label={`Remove ${opt?.label ?? String(v)}`}
+                    aria-label={selectedArray.length <= Math.max(0, field.selectConfig?.minSelections ?? 0) ? `Minimum selections required; cannot remove ${opt?.label ?? String(v)}` : `Remove ${opt?.label ?? String(v)}`}
+                    disabled={selectedArray.length <= Math.max(0, field.selectConfig?.minSelections ?? 0)}
                     onClick={(e) => {
                       e.stopPropagation();
                       const next = arr.filter((item) => item !== v);
-                      onChange(next, { discrete: true });
+                      if (next.length < Math.max(0, field.selectConfig?.minSelections ?? 0)) return;
+                      onChange(serializeMultiSelection(field, next), { discrete: true });
                       onBlur();
                     }}
                     className="p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
@@ -443,7 +470,7 @@ export const AdvancedSelectField: React.FC<
   };
 
   const hasClearableValue = isMulti
-    ? Array.isArray(value) && value.length > 0
+    ? selectedArray.length > 0
     : value !== null && value !== undefined && value !== '';
 
   return (
@@ -476,13 +503,15 @@ export const AdvancedSelectField: React.FC<
           {field.nullPolicy?.allowClear !== false && hasClearableValue && !readOnly && !disabled && (
             <EngineButton
               type="button"
-              aria-label="Clear selection"
               onClick={(e) => {
                 e.stopPropagation();
-                onChange(isMulti ? [] : (field.nullPolicy?.emptyValue ?? null), { discrete: true });
+                if (isMulti && selectedArray.length < Math.max(0, field.selectConfig?.minSelections ?? 0)) return;
+                onChange(isMulti ? serializeMultiSelection(field, []) : (field.nullPolicy?.emptyValue ?? null), { discrete: true });
                 onBlur();
               }}
-              className="p-1 rounded-full hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-muted)] hover:text-[var(--uie-text-primary)] transition-colors cursor-pointer"
+              disabled={isMulti && selectedArray.length <= Math.max(0, field.selectConfig?.minSelections ?? 0)}
+              aria-label={isMulti && selectedArray.length <= Math.max(0, field.selectConfig?.minSelections ?? 0) ? 'Minimum selections required' : 'Clear selection'}
+              className="p-1 rounded-full hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-muted)] hover:text-[var(--uie-text-primary)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
             >
               <X className="w-3.5 h-3.5" />
             </EngineButton>
@@ -574,8 +603,10 @@ export const AdvancedSelectField: React.FC<
               const prevOption = globalIdx > 0 ? visibleIndexed[globalIdx - 1]?.option : undefined;
               const showGroup = option.group && option.group !== prevOption?.group;
               const isSelected = isMulti
-                ? Array.isArray(value) && value.includes(option.value)
+                ? selectedArray.includes(option.value)
                 : value === option.value;
+              const selectionLimitReached = isMulti && !isSelected && typeof field.selectConfig?.maxSelections === 'number' && field.selectConfig.maxSelections >= 0 && selectedArray.length >= field.selectConfig.maxSelections;
+              const minimumSelectionLocked = isMulti && isSelected && selectedArray.length <= Math.max(0, field.selectConfig?.minSelections ?? 0);
               const isActive = globalIdx === snap.activeIndex;
 
               return (
@@ -589,8 +620,8 @@ export const AdvancedSelectField: React.FC<
                     type="button"
                     role="option"
                     aria-selected={isSelected}
-                    disabled={optDisabled}
-                    title={disabledReason}
+                    disabled={optDisabled || selectionLimitReached || minimumSelectionLocked}
+                    title={disabledReason ?? (selectionLimitReached ? `Select up to ${field.selectConfig?.maxSelections} options.` : minimumSelectionLocked ? `Keep at least ${field.selectConfig?.minSelections} selection${field.selectConfig?.minSelections === 1 ? '' : 's'}.` : undefined)}
                     onMouseEnter={() => store.setActiveIndex(globalIdx, visibleIndexed.length)}
                     onClick={() => handleSelectOption(option)}
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs text-left rounded-[var(--uie-radius-sm)] transition-colors disabled:opacity-45 cursor-pointer ${

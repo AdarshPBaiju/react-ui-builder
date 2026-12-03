@@ -125,6 +125,9 @@ export interface TableFormConfig {
   enableRowNumbers?: boolean;
   enableBulkSelectAndEdit?: boolean;
   enableExcelPaste?: boolean;
+  enableTemplateDownload?: boolean;
+  templateFileName?: string;
+  templateExampleRows?: Array<Record<string, unknown>>;
   enableDragFill?: boolean;
   enableQuickScanBar?: boolean;
   enableErrorAndDirtyFilters?: boolean;
@@ -313,6 +316,13 @@ export interface FieldNode {
   // Type-specific configurations
   options?: SelectOption[];
   selectSource?: SelectSourceConfig;
+  /** Selection constraints for a multi-select. The selected values stay in one ordered array field. */
+  selectConfig?: {
+    minSelections?: number;
+    maxSelections?: number;
+    /** Optional explicit output shape; default is the ordered array of option values. */
+    outputFormat?: 'values' | 'indexed';
+  };
   nullPolicy?: {
     allowClear?: boolean;
     emptyValue?: null | undefined | '';

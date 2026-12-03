@@ -1151,6 +1151,17 @@ export class TableStore<TRow extends Record<string, unknown> = Record<string, un
     return [header, ...lines].join('\n');
   }
 
+  exportTsv(scope: 'page' | 'selected' = 'page', rowKey = 'id'): string {
+    const cols = this.getVisibleColumns();
+    const { pageRows, filteredRows } = this.getProcessedRows();
+    const selectedSet = scope === 'selected' ? new Set(this.snapshot.selectedRowIds) : null;
+    const rows = selectedSet
+      ? filteredRows.filter((row, index) => selectedSet.has(String(row[rowKey] ?? index)))
+      : pageRows;
+    const cell = (value: unknown) => String(value ?? '').replace(/[\t\r\n]+/g, ' ');
+    return [cols.map((col) => cell(col.header)).join('\t'), ...rows.map((row) => cols.map((col) => cell(col.accessorFn ? col.accessorFn(row) : row[col.accessorKey ?? col.id])).join('\t'))].join('\n');
+  }
+
   setRemoteResult(rows: TRow[], totalRows: number) {
     this.snapshot = { ...this.snapshot, rows, totalRows, loading: false };
     this.emit();

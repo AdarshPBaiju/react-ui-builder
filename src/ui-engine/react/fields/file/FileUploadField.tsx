@@ -1,12 +1,37 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Eye, FileText, FileUp, Pause, Play, Trash2, UploadCloud, X } from 'lucide-react';
+import { Eye, FileUp, Pause, Play, Trash2, UploadCloud, X } from 'lucide-react';
 import { describeAcceptedFormats } from '../../../core/engines/file-engine/magic-bytes';
 import { FileUploadQueue, type FileQueueItem } from '../../../core/engines/file-engine/upload-queue';
 import type { FieldComponentProps } from '../../providers/RegistryProvider';
+import { resolveFileRenderer, useComponentRegistry } from '../../providers/RegistryProvider';
 import { useUIControl } from '../../providers/UIControlProvider';
 import { Badge } from '../../primitives/BadgeAvatar';
 import { EngineButton } from '../../primitives/Button';
 import { ProgressBar } from '../../primitives/FeedbackStates';
+import { DocumentViewerDrawer } from '../../../plugins/doc-viewer/DocumentViewerDrawer';
+
+const DefaultFilePreview: React.FC<{ item: FileQueueItem; onClose: () => void }> = ({ item, onClose }) => (
+  <DocumentViewerDrawer
+    open
+    documents={[
+      {
+        id: item.id,
+        name: item.name,
+        mime: item.mime,
+        sizeBytes: item.size,
+        url: item.previewUrl,
+        textContent: item.textContent,
+        scanStatus:
+          item.status === 'quarantined' || item.status === 'scanning'
+            ? item.status
+            : item.status === 'verified'
+              ? 'verified'
+              : undefined,
+      },
+    ]}
+    onClose={onClose}
+  />
+);
 
 export const FileUploadField: React.FC<
   FieldComponentProps & { inputId: string; onPreviewItem?: (item: FileQueueItem) => void }
@@ -20,6 +45,7 @@ export const FileUploadField: React.FC<
   onPreviewItem,
 }) => {
   const { resolved } = useUIControl();
+  const registry = useComponentRegistry();
   const cfg = field.fileConfig ?? {};
   const [previewItem, setPreviewItem] = useState<FileQueueItem | null>(null);
 
@@ -41,6 +67,8 @@ export const FileUploadField: React.FC<
         verifyMagicBytes: cfg.verifyMagicBytes ?? resolved.files.upload.verifyMagicBytes,
         accept: cfg.accept,
         maxSizeBytes: cfg.maxSizeBytes,
+        minSizeBytes: cfg.minSizeBytes,
+        maxFiles: cfg.maxFiles,
       }),
     [
       resolved.files.upload.maxConcurrentUploads,
@@ -49,12 +77,15 @@ export const FileUploadField: React.FC<
       cfg.verifyMagicBytes,
       cfg.accept,
       cfg.maxSizeBytes,
+      cfg.minSizeBytes,
+      cfg.maxFiles,
     ]
   );
 
   useEffect(() => () => queue.destroy(), [queue]);
 
   const items = useSyncExternalStore(queue.subscribe, queue.getItems, queue.getItems);
+  const activeFileCount = items.filter((item) => !['cancelled', 'failed'].includes(item.status)).length;
 
   const handleFiles = async (fileList: FileList | null, slotId?: string) => {
     if (!fileList || fileList.length === 0) return;
@@ -78,43 +109,11 @@ export const FileUploadField: React.FC<
     }
   };
 
-  const previewModal = previewItem ? (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Preview ${previewItem.name}`}
-        className="w-full max-w-lg rounded-[var(--uie-radius-lg)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] shadow-[var(--uie-shadow-lg)] overflow-hidden"
-      >
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-elevated)]">
-          <div className="flex items-center gap-2 text-xs font-semibold truncate">
-            <FileText className="w-4 h-4 text-[var(--uie-accent-primary)] shrink-0" />
-            <span className="truncate">{previewItem.name}</span>
-          </div>
-          <EngineButton
-            type="button"
-            aria-label="Close preview"
-            onClick={() => setPreviewItem(null)}
-            className="p-1 rounded hover:bg-[var(--uie-bg-hover)] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </EngineButton>
-        </div>
-        <div className="p-5 flex flex-col items-center gap-3 text-xs">
-          {previewItem.previewUrl ? (
-            <img src={previewItem.previewUrl} alt={previewItem.name} className="max-h-72 rounded border border-[var(--uie-border-subtle)]" />
-          ) : (
-            <div className="p-6 rounded-[var(--uie-radius-md)] bg-[var(--uie-bg-subtle)] text-center space-y-1 w-full">
-              <div className="font-semibold text-[var(--uie-text-primary)]">{previewItem.name}</div>
-              <div className="text-[var(--uie-text-muted)]">
-                MIME: {previewItem.mime} · {(previewItem.size / 1024).toFixed(1)} KB
-              </div>
-              <Badge tone={previewItem.status === 'verified' ? 'success' : 'info'}>{previewItem.status}</Badge>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+  const PreviewRenderer = previewItem
+    ? resolveFileRenderer(registry.filePreviewRenderers, previewItem.mime, previewItem.name) ?? DefaultFilePreview
+    : null;
+  const previewModal = previewItem && PreviewRenderer ? (
+    <PreviewRenderer key={previewItem.id} item={previewItem} onClose={() => setPreviewItem(null)} />
   ) : null;
 
   if (field.presentation === 'structured-slots' && cfg.structuredSlots?.length) {
@@ -199,7 +198,7 @@ export const FileUploadField: React.FC<
           e.preventDefault();
           if (!disabled && !readOnly) void handleFiles(e.dataTransfer.files);
         }}
-        className={`group flex flex-col items-center justify-center gap-2 p-6 rounded-[var(--uie-radius-md)] border-2 border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)]/70 hover:bg-[var(--uie-accent-soft)]/25 hover:border-[var(--uie-accent-primary)] shadow-[var(--uie-input-shadow)] text-center cursor-pointer transition-all ${
+        className={`group flex flex-col items-center justify-center gap-2 p-6 rounded-[var(--uie-radius-md)] border-2 border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)]/70 hover:bg-[var(--uie-accent-soft)]/25 hover:border-[var(--uie-accent-primary)] shadow-[var(--uie-input-shadow)] text-center cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 ${
           disabled || readOnly ? 'opacity-60 pointer-events-none' : ''
         }`}
       >
@@ -220,17 +219,23 @@ export const FileUploadField: React.FC<
               {fmt.label}
             </span>
           ))}
-          {cfg.maxSizeBytes && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold">
-              Max {cfg.maxSizeBytes >= 1024 * 1024 ? `${(cfg.maxSizeBytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(cfg.maxSizeBytes / 1024)} KB`}
+        {cfg.minSizeBytes !== undefined && (
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--uie-bg-subtle)] text-[var(--uie-text-secondary)] font-semibold">
+              Min {formatBytes(cfg.minSizeBytes)}
             </span>
           )}
+          {cfg.maxSizeBytes !== undefined && (
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold">
+              Max {formatBytes(cfg.maxSizeBytes)}
+            </span>
+          )}
+          {cfg.maxFiles !== undefined && <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold">{Math.max(0, cfg.maxFiles - activeFileCount)} of {cfg.maxFiles} slots left</span>}
         </div>
 
         <input
           type="file"
           className="sr-only"
-          multiple={cfg.multiple !== false}
+          multiple={cfg.multiple !== false && (cfg.maxFiles === undefined || cfg.maxFiles > 1)}
           disabled={disabled || readOnly}
           accept={acceptAttr}
           onChange={(e) => { void handleFiles(e.target.files); e.currentTarget.value = ''; }}
@@ -246,10 +251,13 @@ export const FileUploadField: React.FC<
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  {item.previewUrl && (
-                    <img src={item.previewUrl} alt={item.name} className="w-8 h-8 rounded object-cover shrink-0 border border-[var(--uie-border-subtle)]" />
+                  {item.mime.startsWith('image/') && item.previewUrl ? (
+                    <img src={item.previewUrl} alt="" className="w-8 h-8 rounded object-cover shrink-0 border border-[var(--uie-border-subtle)]" />
+                  ) : (
+                    <FileUp aria-hidden="true" className="w-4 h-4 shrink-0 text-[var(--uie-text-muted)]" />
                   )}
-                  <span className="truncate font-semibold text-[var(--uie-text-primary)]">{item.name}</span>
+                  <span title={item.name} className="min-w-0 truncate font-semibold text-[var(--uie-text-primary)]">{item.name}</span>
+                  <span className="shrink-0 text-[10px] text-[var(--uie-text-muted)]">{formatBytes(item.size)}</span>
                   <Badge
                     tone={
                       item.status === 'verified'
@@ -266,6 +274,7 @@ export const FileUploadField: React.FC<
                   <EngineButton
                     type="button"
                     aria-label="Preview file"
+                    disabled={!item.previewUrl}
                     onClick={() => openPreview(item)}
                     className="p-1 rounded hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-secondary)] cursor-pointer"
                   >
@@ -309,3 +318,11 @@ export const FileUploadField: React.FC<
     </div>
   );
 };
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return 'Unknown size';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}

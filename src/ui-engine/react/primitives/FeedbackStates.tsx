@@ -284,8 +284,8 @@ export const ProgressBar: React.FC<{ value: number; label?: string; min?: number
       )}
       <div role="progressbar" aria-label={ariaLabel ?? label} aria-valuemin={min} aria-valuemax={safeMax} aria-valuenow={Math.min(safeMax, Math.max(min, safeValue))} className={`w-full h-2 rounded-full overflow-hidden bg-[var(--uie-bg-subtle)] border border-[var(--uie-border-subtle)] ${className}`}>
         <div
-          className={`h-full transition-[width] duration-150 bg-[var(--uie-accent-primary)] ${barClassName}`}
-          style={{ width: `${pct}%` }}
+          className={`h-full w-full origin-left transition-transform duration-150 bg-[var(--uie-accent-primary)] ${barClassName}`}
+          style={{ transform: `scaleX(${pct / 100})` }}
         />
       </div>
     </div>

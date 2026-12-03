@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../App';
+import { EMPLOYEES_TABLE_SCHEMA } from '../../demo/yafei/tables';
 import { YafeiCommandCenterPage } from '../../demo/yafei/YafeiCommandCenterPage';
 import { LockScreen } from '../../demo/yafei/components/LockScreen';
 import { UIControlProvider } from '../react/providers/UIControlProvider';
@@ -288,12 +289,26 @@ describe('Production Polish End-to-End Integration Suite', () => {
 
     render(<YafeiCommandCenterPage />);
 
-    expect(screen.getByText('112 Staff')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '12' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Merge' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Merge history' })).toBeTruthy();
+    const staffCount = EMPLOYEES_TABLE_SCHEMA.data!.length;
+    expect(screen.getByText(new RegExp(`of ${staffCount}$`))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('combobox', { name: 'Page size' })).toHaveTextContent('10');
+    expect(screen.getByPlaceholderText('Search by name, code, email…')).toBeTruthy();
+    expect(screen.getByText('Full Name')).toBeTruthy();
+    expect(screen.getByText('Mobile Phone')).toBeTruthy();
+    expect(screen.getByText('Last Appraisal')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Criteria: All' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Generate system users' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Extra Fields' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criteria: All' }));
+    const activeCount = EMPLOYEES_TABLE_SCHEMA.data!.filter(row => row.workStatus === 'Active').length;
+    expect(screen.getByText(new RegExp(`of ${activeCount}$`))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Criteria: Active' }));
+    expect(screen.getByText(new RegExp(`of ${staffCount}$`))).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     // Open Filter modal -> Department & Employment Type trigger conditional Role & Gender dropdowns
     fireEvent.click(screen.getByRole('button', { name: 'Filter modal' }));
@@ -302,7 +317,7 @@ describe('Production Polish End-to-End Integration Suite', () => {
     expect(within(dialog).queryByRole('combobox', { name: 'Gender' })).toBeNull();
 
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Department' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Cardiothoracic' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Laboratory' }));
     expect(within(dialog).getByRole('combobox', { name: 'Role / Designation' })).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Employment Type' }));
@@ -317,10 +332,10 @@ describe('Production Polish End-to-End Integration Suite', () => {
     expect(screen.getAllByText(/Employee Code/i).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: /Back to/i }));
 
-    // Remove Employee decrements 112 -> 111
+    // Removing a visible employee removes the matching record.
     const delEmpBtns = screen.getAllByRole('button', { name: 'Remove Employee' });
     fireEvent.click(delEmpBtns[0]);
-    expect(screen.getByText('111 Staff')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lisa Ann Ramirez' })).toBeNull();
   }, 30000);
 
   it('scales 25+ Saved Views into a searchable dropdown menu and uses TemporalSegmentInput instead of raw input[type="date"]', () => {

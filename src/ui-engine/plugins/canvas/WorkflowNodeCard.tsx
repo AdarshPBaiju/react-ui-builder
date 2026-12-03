@@ -51,7 +51,7 @@ export const WorkflowNodeCard: React.FC<WorkflowNodeCardProps> = ({
   return (
     <div
       onClick={onSelect}
-      className={`w-full h-full rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] p-2.5 flex flex-col justify-between shadow-sm cursor-pointer transition-all select-none ${
+      className={`w-full h-full rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] p-2.5 flex flex-col justify-between shadow-sm cursor-pointer transition-[border-color,box-shadow,opacity,transform] duration-150 select-none ${
         selected
           ? 'border-[var(--uie-accent-primary)] ring-2 ring-[var(--uie-accent-primary)]/25'
           : 'border-[var(--uie-border-default)] hover:border-[var(--uie-accent-primary)]/60'

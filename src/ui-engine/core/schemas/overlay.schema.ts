@@ -12,6 +12,10 @@ export interface OverlayLayerConfig {
   size?: ModalSize;
   widthPx?: number;
   resizable?: boolean;
+  minWidthPx?: number;
+  maxWidthPx?: number;
+  minHeightPx?: number;
+  maxHeightPx?: number;
   title: string;
   subtitle?: string;
   dirty?: boolean;

@@ -28,6 +28,8 @@ export interface ColumnFilterOption {
 export interface ColumnSchema<TRow = Record<string, unknown>> {
   id: string;
   header: string;
+  /** Render the value as a keyboard-accessible action using the table row-action handler. */
+  cellActionId?: string;
   accessorKey?: string;
   accessorFn?: (row: TRow) => unknown;
   group?: string;
@@ -144,6 +146,15 @@ export interface SortSpec {
 
 export type TableDensity = 'compact' | 'normal' | 'relaxed';
 
+export interface TableLoadingConfig {
+  /** Initial loading state for tables whose data is fetched outside the component. */
+  initial?: boolean;
+  /** Number of placeholder rows to keep visible while loading (default: current page size). */
+  rows?: number;
+  /** Screen-reader announcement while results are being fetched. */
+  announcement?: string;
+}
+
 export type TableBulkActionsPlacement = 'top' | 'floating-bottom' | 'both' | 'none';
 
 export interface TableBulkAction {
@@ -204,8 +215,24 @@ export interface TableSchema<TRow = Record<string, unknown>> {
   columns: ColumnSchema<TRow>[];
   data?: TRow[];
   endpoint?: string;
+  /** Skeleton presentation and initial state for asynchronous table data. */
+  loading?: TableLoadingConfig;
   paginationMode?: 'numbered' | 'cursor' | 'infinite' | 'compact';
   pageSize?: number;
+  /** Places the row-count selector in the toolbar, pagination footer, both, or hides it. */
+  pageSizeControlPosition?: 'toolbar' | 'pagination' | 'both' | 'hidden';
+  /** Optional search placeholder tailored to the list's searchable fields. */
+  searchPlaceholder?: string;
+  /** Compact full-width list toolbar used by dense directory pages. */
+  toolbarLayout?: 'standard' | 'compact-list';
+  /** Checkbox appearance scoped to this table, including row and select-all controls. */
+  checkboxAppearance?: { checkedColor?: string; markColor?: string; surfaceColor?: string; borderColor?: string; sizePx?: number; radiusPx?: number };
+  /** Built-ins: page-size, filters, refresh, export, columns; custom action IDs share this order. */
+  toolbarItemOrder?: string[];
+  /** Keep these controls visible below 1080px; secondary controls move into More. Opt-in. */
+  toolbarPrimaryItems?: string[];
+  /** A small numbered pager without jump, first or last controls. */
+  paginationAppearance?: 'standard' | 'minimal';
   /** Optional scroll viewport height for sticky header/footer ledger and infinite-scroll tables */
   maxBodyHeight?: number | string;
   /** When paginationMode is 'infinite', automatically load next batch as the bottom sentinel enters view (default true) */
@@ -213,6 +240,7 @@ export interface TableSchema<TRow = Record<string, unknown>> {
   /** Render a summary tfoot row when any visible column defines aggregate (default true) */
   enableTotalsFooter?: boolean;
   enableColumnChooser?: boolean;
+  columnChooserLabel?: string;
   enableColumnReorder?: boolean;
   /** Developer-allowed drag-to-resize on column header edges (default false) */
   enableColumnResize?: boolean;
@@ -285,14 +313,14 @@ export interface TableSchema<TRow = Record<string, unknown>> {
   toolbarActions?: Array<{
     id: string;
     label: string;
-    icon?: 'refresh' | 'add' | 'merge' | 'history' | 'columns' | 'custom';
+    icon?: 'refresh' | 'add' | 'merge' | 'history' | 'columns' | 'upload' | 'users' | 'filter' | 'custom';
     variant?: 'solid' | 'outline' | 'soft' | 'ghost';
     intent?: 'neutral' | 'primary' | 'danger';
   }>;
   rowActions?: Array<{
     id: string;
     label: string;
-    icon?: 'view' | 'edit' | 'delete' | 'custom';
+    icon?: 'view' | 'edit' | 'delete' | 'mail' | 'document' | 'custom';
     intent?: 'neutral' | 'primary' | 'danger';
     actionType: 'open-drawer' | 'open-modal' | 'confirm-delete' | 'custom';
     formSchemaId?: string;
