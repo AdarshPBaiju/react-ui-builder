@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyledSelect, type StyledSelectOption } from './StyledSelect';
+import type { EngineInputSize } from './EngineInput';
 
 type NativeSelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'value' | 'defaultValue' | 'onChange' | 'size' | 'multiple'>;
 export interface EngineSelectProps extends NativeSelectProps {
@@ -9,7 +10,7 @@ export interface EngineSelectProps extends NativeSelectProps {
   defaultValue?: string | number;
   onChange?: React.ChangeEventHandler<HTMLSelectElement>;
   searchable?: boolean;
-  size?: 'xs' | 'sm' | 'md';
+  size?: EngineInputSize;
   triggerClassName?: string;
 }
 
@@ -43,7 +44,7 @@ function readOptions(children: React.ReactNode): StyledSelectOption[] {
 }
 
 /** Native-select-compatible adapter backed by the themed, searchable UI-engine select. */
-export function EngineSelect({ children, options: suppliedOptions, value, defaultValue, onChange, searchable, size = 'sm', id, name, disabled, required, className = '', triggerClassName = '', style, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, 'aria-describedby': ariaDescribedBy, 'aria-invalid': ariaInvalid, ...rest }: EngineSelectProps) {
+export function EngineSelect({ children, options: suppliedOptions, value, defaultValue, onChange, searchable, size, id, name, disabled, required, className = '', triggerClassName = '', style, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, 'aria-describedby': ariaDescribedBy, 'aria-invalid': ariaInvalid, ...rest }: EngineSelectProps) {
   const options = React.useMemo(() => suppliedOptions ?? readOptions(children), [children, suppliedOptions]);
   const [internalValue, setInternalValue] = React.useState(defaultValue);
   const selectedValue = String(value ?? internalValue ?? options.find((option) => !option.disabled)?.value ?? '');

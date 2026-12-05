@@ -46,7 +46,7 @@ export interface EngineInputProps
 export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
   (
     {
-      size = 'sm',
+      size: sizeProp,
       variant: variantProp,
       leadingIcon,
       trailingAdornment,
@@ -66,6 +66,8 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
     ref
   ) => {
     const controls = useOptionalUIControl();
+    // Standalone inputs inherit the same form defaults as schema-rendered fields.
+    const size = sizeProp ?? controls?.resolved.forms.inputSize ?? 'md';
     if (embedded) {
       return <input
         {...rest}
@@ -163,7 +165,7 @@ export const EngineNumberInput = forwardRef<HTMLInputElement, EngineNumberInputP
     {
       value,
       onValueChange,
-      size = 'sm',
+      size: sizeProp,
       variant: variantProp,
       min,
       max,
@@ -182,6 +184,7 @@ export const EngineNumberInput = forwardRef<HTMLInputElement, EngineNumberInputP
     ref
   ) => {
     const controls = useOptionalUIControl();
+    const size = sizeProp ?? controls?.resolved.forms.inputSize ?? 'md';
     const variant = variantProp ?? controls?.resolved.forms.inputVariant ?? 'outlined';
     const strVal = value === undefined || value === null ? '' : String(value);
     const sizeCls = SIZE_CLASS[size];
@@ -261,8 +264,9 @@ export interface EngineTextareaProps extends React.TextareaHTMLAttributes<HTMLTe
  * Optimized UI-Engine Textarea primitive with single focus border and optional character counter.
  */
 export const EngineTextarea = forwardRef<HTMLTextAreaElement, EngineTextareaProps>(
-  ({ size = 'sm', variant: variantProp, error = false, showCount = false, surfaceClassName, className = '', value, 'aria-invalid': ariaInvalid, ...rest }, ref) => {
+  ({ size: sizeProp, variant: variantProp, error = false, showCount = false, surfaceClassName, className = '', value, 'aria-invalid': ariaInvalid, ...rest }, ref) => {
     const controls = useOptionalUIControl();
+    const size = sizeProp ?? controls?.resolved.forms.inputSize ?? 'md';
     const variant = variantProp ?? controls?.resolved.forms.inputVariant ?? 'outlined';
     const strVal = typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
     const control = (

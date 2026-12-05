@@ -1,10 +1,10 @@
 # Builds the Vite app and publishes it to GitHub Pages.
 #
 # Pipeline:
-#   build  -> typecheck + production build (hard gate)
-#   test   -> unit suite (advisory: the jsdom UI suites are timing sensitive)
-#   deploy -> OIDC deployment to the `github-pages` environment
-#   verify -> polls the live URL until the new build is actually served
+#   build  -> typecheck + production build
+#   unit-tests -> unit suite (hard gate)
+#   deploy -> publish only after all validation jobs pass
+#   verify -> checks the live URL after deployment
 #
 # Setup (one time): Settings -> Pages -> Build and deployment -> Source:
 # "GitHub Actions".
@@ -181,13 +181,10 @@ jobs:
           path: dist
           retention-days: 1
 
-  test:
-    name: Unit tests (advisory)
+  unit-tests:
+    name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The heavy jsdom suites intermittently exceed their per-test timeout on
-    # shared runners, so they report here without blocking a release.
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -207,8 +204,12 @@ jobs:
 
   deploy:
     name: Deploy to Pages
-    needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [build, unit-tests]
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      needs.build.result == 'success' &&
+      needs.unit-tests.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

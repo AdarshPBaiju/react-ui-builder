@@ -3,7 +3,7 @@ import { Check, ChevronDown, Search } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import { AnchoredPopover, isInsideFloatingPanel } from './AnchoredPopover';
 import { EngineButton } from './Button';
-import { EngineInput } from './EngineInput';
+import { EngineInput, type EngineInputSize } from './EngineInput';
 import { useOptionalUIControl } from '../providers/UIControlProvider';
 
 export interface StyledSelectOption {
@@ -22,7 +22,7 @@ export interface StyledSelectProps {
   ariaLabel?: string;
   ariaLabelledBy?: string;
   searchable?: boolean;
-  size?: 'xs' | 'sm' | 'md';
+  size?: EngineInputSize;
   disabled?: boolean;
   className?: string;
   triggerClassName?: string;
@@ -43,7 +43,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
   ariaLabel,
   ariaLabelledBy,
   searchable,
-  size = 'sm',
+  size: sizeProp,
   disabled = false,
   className = '',
   triggerClassName = '',
@@ -56,6 +56,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
 }) => {
   const { t } = useI18n();
   const controls = useOptionalUIControl();
+  const size = sizeProp ?? controls?.resolved.forms.inputSize ?? 'md';
   const inputVariant = controls?.resolved.forms.inputVariant ?? 'outlined';
   const resolvedPlaceholder = placeholder ?? t('select.placeholder');
   const [open, setOpen] = useState(false);
@@ -105,7 +106,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
   }, [open, showSearch]);
 
   const heightCls =
-    size === 'xs' ? 'min-h-7 py-1 px-2 text-xs' : size === 'md' ? 'uie-input-md text-xs' : 'uie-input-sm text-xs';
+    size === 'xs' ? 'min-h-7 py-1 px-2 text-xs' : `uie-input-${size} text-xs`;
 
   const commit = (opt: StyledSelectOption) => {
     if (opt.disabled) return;
