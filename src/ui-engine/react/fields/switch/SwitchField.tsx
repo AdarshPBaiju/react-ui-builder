@@ -413,7 +413,7 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
       <div
         role="group"
         aria-label={label || 'Binary switch'}
-        className={`inline-flex items-center p-0.5 rounded-[var(--uie-radius-pill)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)] ${classNames?.root ?? ''}`}
+        className={`uie-specialty-input inline-flex items-center p-0.5 rounded-[var(--uie-radius-pill)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)] ${classNames?.root ?? ''}`}
       >
         <EngineButton
           disabled={isLocked}
@@ -583,7 +583,7 @@ export const SwitchField: React.FC<SwitchFieldProps<any>> = ({
       <div
         className={
           isRowOrCard
-            ? `flex min-w-0 items-center justify-between gap-3 px-3.5 py-3 rounded-[var(--uie-radius-md)] border transition-colors ${
+            ? `uie-specialty-input flex min-w-0 items-center justify-between gap-3 px-3.5 py-3 rounded-[var(--uie-radius-md)] border transition-colors ${
                 variant === 'card-tile'
                   ? 'bg-[var(--uie-bg-surface)] shadow-sm'
                   : 'bg-[var(--uie-bg-subtle)]/40'

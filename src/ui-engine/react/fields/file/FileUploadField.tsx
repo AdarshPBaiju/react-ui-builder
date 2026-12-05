@@ -198,7 +198,7 @@ export const FileUploadField: React.FC<
           e.preventDefault();
           if (!disabled && !readOnly) void handleFiles(e.dataTransfer.files);
         }}
-        className={`group flex flex-col items-center justify-center gap-2 p-6 rounded-[var(--uie-radius-md)] border-2 border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)]/70 hover:bg-[var(--uie-accent-soft)]/25 hover:border-[var(--uie-accent-primary)] shadow-[var(--uie-input-shadow)] text-center cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 ${
+        className={`uie-specialty-input group flex flex-col items-center justify-center gap-2 p-6 rounded-[var(--uie-radius-md)] border-2 border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)]/70 hover:bg-[var(--uie-accent-soft)]/25 hover:border-[var(--uie-accent-primary)] shadow-[var(--uie-input-shadow)] text-center cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 ${
           disabled || readOnly ? 'opacity-60 pointer-events-none' : ''
         }`}
       >

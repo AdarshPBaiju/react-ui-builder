@@ -310,7 +310,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
 
   if (placement === 'left-inline') {
     return (
-      <div data-field-path={path} data-has-error={hasError ? 'true' : 'false'} className="uie-field-shell uie-field-inline">
+      <div data-field-path={path} data-input-variant={variant} data-has-error={hasError ? 'true' : 'false'} className="uie-field-shell uie-field-inline">
         <div className="pt-2.5">{labelEl}</div>
         {controlBlock}
       </div>
@@ -318,7 +318,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   }
 
   return (
-    <div data-field-path={path} data-has-error={hasError ? 'true' : 'false'} className={`uie-field-shell uie-subgrid-field ${field.uiOverride?.stretch ? 'uie-field-stretch' : ''}`}>
+    <div data-field-path={path} data-input-variant={variant} data-has-error={hasError ? 'true' : 'false'} className={`uie-field-shell uie-subgrid-field ${field.uiOverride?.stretch ? 'uie-field-stretch' : ''}`}>
       {labelEl}
       {controlBlock}
     </div>

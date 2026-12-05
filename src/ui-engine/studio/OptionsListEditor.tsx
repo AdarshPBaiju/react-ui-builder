@@ -1,3 +1,5 @@
+import { EngineTextarea, EngineInput, EngineCheckboxControl } from '../react/primitives/EngineInput';
+import { EngineSelect } from '../react/primitives/EngineSelect';
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, ClipboardList, Plus, Trash2 } from 'lucide-react';
 import type { FieldNode, SelectOption } from '../core/schemas/form.schema';
@@ -91,7 +93,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
           <div className="text-[10px] text-[var(--uie-text-muted)]">
             Paste 1 option per line: <code>Label | value | sublabel | badge</code>
           </div>
-          <textarea
+          <EngineTextarea
             rows={4}
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
@@ -150,7 +152,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
             </div>
 
             <div className="grid grid-cols-2 gap-1.5">
-              <input
+              <EngineInput
                 type="text"
                 aria-label={`Option ${idx + 1} label`}
                 placeholder="Label"
@@ -162,7 +164,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
                 }
                 className="uie-input-base uie-input-sm uie-input-outlined text-xs"
               />
-              <input
+              <EngineInput
                 type="text"
                 aria-label={`Option ${idx + 1} value`}
                 placeholder="Value"
@@ -177,7 +179,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
             </div>
 
             <div className="grid grid-cols-2 gap-1.5">
-              <input
+              <EngineInput
                 type="text"
                 placeholder="Sublabel / hint"
                 value={opt.sublabel ?? ''}
@@ -190,7 +192,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
                 }
                 className="uie-input-base uie-input-sm uie-input-outlined text-[11px]"
               />
-              <input
+              <EngineInput
                 type="text"
                 placeholder="Badge / Group"
                 value={opt.badge ?? ''}
@@ -206,7 +208,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-0.5 text-[10px] text-[var(--uie-text-secondary)]">
-              <input
+              <EngineInput
                 type="text"
                 placeholder="Group name"
                 value={opt.group ?? ''}
@@ -220,7 +222,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
                 className="flex-1 h-6 px-1.5 rounded border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] text-[10px]"
               />
               <label className="inline-flex items-center gap-1 cursor-pointer shrink-0">
-                <input
+                <EngineCheckboxControl
                   type="checkbox"
                   checked={Boolean(opt.archived)}
                   onChange={(e) =>
@@ -241,7 +243,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
       {(field.type === 'select' || field.type === 'multi-select' || field.type === 'combobox') && (
         <div className="space-y-1.5 pt-1 text-[11px]">
           <div className="grid grid-cols-2 gap-1.5">
-            <select
+            <EngineSelect
               aria-label="Select driver"
               value={field.selectSource?.driver ?? 'fe'}
               onChange={(e) =>
@@ -259,10 +261,10 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
               <option value="fe">FE Local Options</option>
               <option value="be">BE Async Paged</option>
               <option value="hybrid">Hybrid Pinned + BE</option>
-            </select>
+            </EngineSelect>
 
             <label className="inline-flex items-center gap-1.5 px-2 rounded border border-[var(--uie-border-subtle)] cursor-pointer">
-              <input
+              <EngineCheckboxControl
                 type="checkbox"
                 checked={field.nullPolicy?.allowClear !== false}
                 onChange={(e) =>
@@ -278,7 +280,7 @@ export const OptionsListEditor: React.FC<OptionsListEditorProps> = ({ field, onU
           </div>
 
           <label className="inline-flex items-center gap-1.5 cursor-pointer">
-            <input
+            <EngineCheckboxControl
               type="checkbox"
               checked={Boolean(field.creatable?.enabled)}
               onChange={(e) =>

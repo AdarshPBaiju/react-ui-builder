@@ -1,0 +1,15 @@
+import { EngineSelect } from '../primitives/EngineSelect';
+import { useMemo, useState } from 'react';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
+
+export interface ViewportOption { id: string; label: string; width: number; height?: number; icon?: 'mobile' | 'tablet' | 'desktop' }
+export interface ResponsivePreviewProps { children: React.ReactNode; viewports?: ViewportOption[]; title?: string; className?: string }
+
+const DEFAULT_VIEWPORTS: ViewportOption[] = [{ id: 'mobile', label: 'Mobile · 390 px', width: 390, height: 844, icon: 'mobile' }, { id: 'tablet', label: 'Tablet · 768 px', width: 768, height: 1024, icon: 'tablet' }, { id: 'desktop', label: 'Desktop · 1280 px', width: 1280, height: 800, icon: 'desktop' }];
+/** Render supplied content inside a selectable viewport frame. */
+export function ResponsivePreview({ children, viewports = DEFAULT_VIEWPORTS, title = 'Responsive preview', className = '' }: ResponsivePreviewProps) {
+  const [viewportId, setViewportId] = useState(viewports[0]?.id ?? ''); const viewport = useMemo(() => viewports.find((item) => item.id === viewportId) ?? viewports[0], [viewports, viewportId]);
+  const control = 'min-h-9 rounded border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] px-2 text-sm text-[var(--uie-text-primary)]';
+  const Icon = viewport?.icon === 'mobile' ? Smartphone : viewport?.icon === 'tablet' ? Tablet : Monitor;
+  return <section data-uie-universal-actions className={`space-y-4 ${className}`} aria-labelledby="responsive-preview-title"><header className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="responsive-preview-title" className="text-xl font-semibold text-[var(--uie-text-primary)]">{title}</h2><p className="mt-1 text-sm text-[var(--uie-text-secondary)]">Preview content at configured widths before publishing.</p></div><label className="grid gap-1 text-xs text-[var(--uie-text-secondary)]">Viewport<EngineSelect value={viewportId} onChange={(event) => setViewportId(event.target.value)} className={control}>{viewports.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</EngineSelect></label></header>{viewport ? <div className="min-h-64 overflow-auto rounded border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-canvas)] p-3 sm:p-5"><div className="mx-auto overflow-hidden rounded border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] shadow-lg transition-[width] duration-200" style={{ width: `min(100%, ${viewport.width}px)`, minHeight: viewport.height ? `min(${viewport.height}px, 70vh)` : '24rem' }}><div className="flex items-center justify-between border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)] px-3 py-2"><span className="inline-flex items-center gap-2 text-xs text-[var(--uie-text-secondary)]"><Icon className="h-4 w-4" />{viewport.width} px wide</span><span className="h-2 w-2 rounded-full bg-[var(--uie-success)]" aria-hidden="true" /></div><div className="min-h-64 overflow-auto">{children}</div></div></div> : <p className="text-sm text-[var(--uie-text-secondary)]">Add viewport options to preview this content.</p>}</section>;
+}

@@ -286,7 +286,7 @@ export const ImageMarkerField: React.FC<FieldComponentProps & { inputId: string 
       <div
         id={inputId}
         style={{ '--uie-annotation-height': `${Math.max(360, cfg.workspaceHeight ?? 480)}px` } as React.CSSProperties}
-        className="uie-annotation-field rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] overflow-hidden"
+        className="uie-specialty-input uie-annotation-field rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] overflow-hidden"
       >
         {/* Annotation Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-subtle)]/70">
@@ -438,7 +438,7 @@ export const ImageMarkerField: React.FC<FieldComponentProps & { inputId: string 
               onPointerUp={finishGesture}
               onPointerCancel={() => { gesture.current = null; previewRef.current = null; setPreview(null); setDrawingPts(null); }}
               style={{ width: `${zoomPct}%`, maxWidth: 'none', flexShrink: 0 }}
-              className={`relative select-none touch-none rounded-[var(--uie-radius-sm)] overflow-hidden border border-[var(--uie-border-default)] ${
+              className={`uie-specialty-input relative select-none touch-none rounded-[var(--uie-radius-sm)] overflow-hidden border border-[var(--uie-border-default)] ${
                 readOnly || locked ? 'cursor-default' : 'cursor-crosshair'
               }`}
             >

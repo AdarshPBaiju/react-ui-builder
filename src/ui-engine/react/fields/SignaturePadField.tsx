@@ -227,7 +227,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
     return (
       <div
         id={inputId}
-        className={`uie-signature-field w-full min-w-0 rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] overflow-hidden ${field.uiOverride?.stretch ? 'uie-signature-stretch' : ''} ${
+        className={`uie-specialty-input uie-signature-field w-full min-w-0 rounded-[var(--uie-radius-md)] border bg-[var(--uie-bg-surface)] overflow-hidden ${field.uiOverride?.stretch ? 'uie-signature-stretch' : ''} ${
           hasError ? 'border-[var(--uie-danger)]' : 'border-[var(--uie-border-default)]'
         }`}
       >
@@ -325,7 +325,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
         {/* Drawing / Typing / Upload Area */}
         <div className="uie-signature-body p-3 space-y-2.5">
           {mode === 'draw' && (
-            <div className="uie-signature-drawing relative rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-strong)] bg-white overflow-hidden">
+            <div className="uie-specialty-input uie-signature-drawing relative rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-strong)] bg-white overflow-hidden">
               <canvas
                 ref={canvasRef}
                 width={520}
@@ -371,7 +371,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
                   }
                 }}
               />
-              <div className="min-h-[84px] rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-default)] bg-white px-4 flex items-center justify-center">
+              <div className="uie-specialty-input min-h-[84px] rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-default)] bg-white px-4 flex items-center justify-center">
                 {typedText.trim() ? (
                   <span style={{ color: penColor }} className="text-2xl italic font-serif tracking-wide">
                     {typedText}
@@ -385,7 +385,7 @@ export const SignaturePadField: React.FC<FieldComponentProps & { inputId: string
 
           {mode === 'upload' && (
             <div className="space-y-2">
-              <label className="flex flex-col items-center justify-center gap-1.5 min-h-[110px] rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)]/50 hover:border-[var(--uie-accent-primary)] cursor-pointer text-xs text-[var(--uie-text-secondary)]">
+              <label className="uie-specialty-input flex flex-col items-center justify-center gap-1.5 min-h-[110px] rounded-[var(--uie-radius-sm)] border border-dashed border-[var(--uie-border-default)] bg-[var(--uie-bg-subtle)]/50 hover:border-[var(--uie-accent-primary)] cursor-pointer text-xs text-[var(--uie-text-secondary)]">
                 <Upload className="w-4 h-4 text-[var(--uie-accent-primary)]" />
                 <span>Upload scanned signature image (PNG, JPG, SVG)</span>
                 <input

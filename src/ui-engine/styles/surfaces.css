@@ -769,3 +769,8 @@
   }
   .uie-input-affix > svg, .uie-input-hint > svg { flex-shrink:0; }
 }
+
+/* Specialty controls keep their own layout and colors while sharing the dotted field border. */
+[data-input-variant="dotted"] .uie-specialty-input {
+  border-style: dotted;
+}

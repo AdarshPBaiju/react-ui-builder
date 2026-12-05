@@ -1,3 +1,4 @@
+import { EngineTextarea } from '../react/primitives/EngineInput';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -754,7 +755,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           subtitle="Overrides UIControlConfig slices (masking, temporal, tokens, features) cleanly at runtime without ejecting."
         >
           <div className="space-y-2 text-xs">
-            <textarea
+            <EngineTextarea
               aria-label="Developer UI override JSON"
               rows={4}
               value={devUiOverrideText}
@@ -1018,7 +1019,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                 {jsonErrors.length > 0 && (
                   <Alert tone="danger" className="mb-3" title="Schema Validation Errors" message={jsonErrors.join(' | ')} />
                 )}
-                <textarea
+                <EngineTextarea
                   rows={18}
                   value={jsonInput}
                   onChange={(e) => setJsonInput(e.target.value)}

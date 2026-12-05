@@ -91,6 +91,13 @@ export const SHOWCASE_ROUTE_META: Record<ShowcaseRouteId, RouteHeroMeta> = {
     subtitle: 'Interactive inspector for OKLCH uniform luminance ramps, APCA Lc & WCAG contrast grading, DRF/FastAPI/GraphQL error normalizers, and binary executable magic-byte blocking.',
     highlights: ['OKLCH Scale', 'APCA Solver', '3 Wire Codecs', 'Magic Bytes'],
   },
+  'universal-components': {
+    suiteNo: 'SUITE 11 / 11',
+    category: 'Reusable Components',
+    title: 'Universal Workflows, Segments & Event History',
+    subtitle: 'Configure reusable components for any project with host supplied fields, records, permissions, and data adapters.',
+    highlights: ['Segment Builder', 'Approval Queue', 'Activity Feed', 'Neutral Schemas'],
+  },
 };
 
 export const ShowcasePageHeader: React.FC<{

@@ -343,7 +343,7 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
       data-avatar-shape={shape}
       data-avatar-layout={appearance.layout ?? 'inline'}
       data-avatar-surface={appearance.surface ?? 'bordered'}
-      className={`uie-avatar-field space-y-3 text-xs ${appearance.className ?? ''} ${className}`}
+      className={`uie-specialty-input uie-avatar-field space-y-3 text-xs ${appearance.className ?? ''} ${className}`}
       style={{
         '--uie-avatar-radius': appearance.radius,
         '--uie-avatar-padding': appearance.padding,
@@ -357,7 +357,7 @@ export const WebcamAvatarField: React.FC<WebcamAvatarFieldProps> = ({
         <div
           data-testid="avatar-preview-frame"
           style={{ width: previewSize, height: previewSize, maxWidth: '100%' }}
-          className={`overflow-hidden border-2 border-[var(--uie-border-strong)] bg-[var(--uie-bg-subtle)] flex items-center justify-center shrink-0 ${shapeRadiusCls} ${appearance.previewClassName ?? ''}`}
+          className={`uie-specialty-input overflow-hidden border-2 border-[var(--uie-border-strong)] bg-[var(--uie-bg-subtle)] flex items-center justify-center shrink-0 ${shapeRadiusCls} ${appearance.previewClassName ?? ''}`}
         >
           {currentVal?.dataUrl ? (
             <img

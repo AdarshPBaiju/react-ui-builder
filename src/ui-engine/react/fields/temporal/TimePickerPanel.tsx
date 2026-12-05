@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Clock, RotateCcw } from 'lucide-react';
 import {
   fromMinutesOfDay,
@@ -30,6 +30,94 @@ export interface TimePickerPanelProps {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
+const DRUM_ROW_HEIGHT = 28;
+
+function TimeDrumColumn({ label, values, value, onChange }: {
+  label: string;
+  values: number[];
+  value: number;
+  onChange: (next: number) => void;
+}) {
+  const id = useId();
+  const viewport = useRef<HTMLDivElement>(null);
+  const settleTimer = useRef<number>(undefined);
+  const selectedIndex = values.indexOf(value);
+  const [centerIndex, setCenterIndex] = useState(selectedIndex);
+  const commit = useRef(onChange);
+
+  useLayoutEffect(() => { commit.current = onChange; }, [onChange]);
+  useLayoutEffect(() => {
+    window.clearTimeout(settleTimer.current);
+    if (viewport.current) viewport.current.scrollTop = selectedIndex * DRUM_ROW_HEIGHT;
+    setCenterIndex(selectedIndex);
+    return () => window.clearTimeout(settleTimer.current);
+  }, [selectedIndex]);
+
+  const choose = (index: number) => {
+    window.clearTimeout(settleTimer.current);
+    if (viewport.current) viewport.current.scrollTop = index * DRUM_ROW_HEIGHT;
+    setCenterIndex(index);
+    if (index !== selectedIndex) commit.current(values[index]);
+  };
+
+  return (
+    <div className="min-w-0 space-y-1">
+      <span id={`${id}-label`} className="text-[10px] font-semibold text-[var(--uie-text-muted)]">{label}</span>
+      <div className="relative rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-surface)]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 top-1/2 -translate-y-1/2 rounded border border-[var(--uie-accent-primary)]/35 bg-[var(--uie-accent-soft)]" style={{ height: DRUM_ROW_HEIGHT }} />
+        <div
+          ref={viewport}
+          role="listbox"
+          tabIndex={0}
+          aria-labelledby={`${id}-label`}
+          aria-activedescendant={`${id}-${centerIndex}`}
+          className="relative snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-[inherit] [scrollbar-width:none] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--uie-accent-primary)]"
+          style={{ height: DRUM_ROW_HEIGHT * 5, paddingBlock: DRUM_ROW_HEIGHT * 2 }}
+          onScroll={(event) => {
+            const index = Math.min(values.length - 1, Math.max(0, Math.round(event.currentTarget.scrollTop / DRUM_ROW_HEIGHT)));
+            setCenterIndex(index);
+            window.clearTimeout(settleTimer.current);
+            if (index !== selectedIndex) {
+              settleTimer.current = window.setTimeout(() => commit.current(values[index]), 120);
+            }
+          }}
+          onKeyDown={(event) => {
+            let nextIndex: number;
+            switch (event.key) {
+              case 'ArrowUp': nextIndex = centerIndex - 1; break;
+              case 'ArrowDown': nextIndex = centerIndex + 1; break;
+              case 'Home': nextIndex = 0; break;
+              case 'End': nextIndex = values.length - 1; break;
+              default: return;
+            }
+            event.preventDefault();
+            choose(Math.min(values.length - 1, Math.max(0, nextIndex)));
+          }}
+        >
+          {values.map((option, index) => (
+            <EngineButton
+              key={option}
+              id={`${id}-${index}`}
+              role="option"
+              tabIndex={-1}
+              aria-selected={index === centerIndex}
+              onClick={() => {
+                viewport.current?.focus({ preventScroll: true });
+                choose(index);
+              }}
+              style={{ height: DRUM_ROW_HEIGHT }}
+              className={`block w-full snap-center font-mono tabular-nums ${index === centerIndex
+                ? 'text-sm font-bold text-[var(--uie-accent-primary)]'
+                : 'text-xs text-[var(--uie-text-muted)] hover:text-[var(--uie-text-primary)]'}`}
+            >
+              {pad2(option)}
+            </EngineButton>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function toParts(value: string): TimeParts {
   return parseFlexibleTime(value) ?? { hours: 9, minutes: 0, seconds: 0 };
@@ -123,13 +211,9 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
     }
   };
 
-  const setHourChoice = (chosen: number) => {
-    if (!is12h) {
-      commitParts({ ...parsed, hours: chosen }, 'hour');
-      return;
-    }
-    const h24 = isPm ? (chosen === 12 ? 12 : chosen + 12) : chosen === 12 ? 0 : chosen;
-    commitParts({ ...parsed, hours: h24 }, 'hour');
+  const setHourChoice = (chosen: number, trackCompletion = true) => {
+    const hours = is12h ? chosen % 12 + (isPm ? 12 : 0) : chosen;
+    commitParts({ ...parsed, hours }, trackCompletion ? 'hour' : undefined);
   };
 
   const toggleAmPm = (nextPm: boolean) => {
@@ -424,59 +508,12 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
         </div>
       )}
 
-      {/* MODE 3: Synchronized Column Drum */}
       {mode === 'column-drum' && (
-        <div className="uie-time-drum space-y-1.5">
-          <div className="grid grid-cols-2 gap-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--uie-text-muted)]">
-            <span>Hour</span><span>Minute</span>
-          </div>
-          <div className="uie-time-grid grid grid-cols-2 gap-2">
-            <div
-              data-uie-scrollbar="micro"
-              className="max-h-36 overflow-y-auto snap-y snap-mandatory rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] divide-y divide-[var(--uie-border-subtle)]/50"
-            >
-              {hours.map((h) => {
-                const active = h === displayHour;
-                return (
-                  <EngineButton
-                    key={h}
-                    onClick={() => setHourChoice(h)}
-                    className={`w-full py-1.5 snap-center font-mono text-xs ${
-                      active
-                        ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-bold'
-                        : 'text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-hover)]'
-                    }`}
-                  >
-                    {pad2(h)} hr
-                  </EngineButton>
-                );
-              })}
-            </div>
-            <div
-              data-uie-scrollbar="micro"
-              className="max-h-36 overflow-y-auto snap-y snap-mandatory rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] divide-y divide-[var(--uie-border-subtle)]/50"
-            >
-              {allMinutes.map((m) => {
-                const active = m === parsed.minutes;
-                return (
-                  <EngineButton
-                    key={m}
-                    onClick={() => commitParts({ ...parsed, minutes: m }, 'minute')}
-                    className={`w-full py-1.5 snap-center font-mono text-xs ${
-                      active
-                        ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-bold'
-                        : 'text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-hover)]'
-                    }`}
-                  >
-                    :{pad2(m)}
-                  </EngineButton>
-                );
-              })}
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          <TimeDrumColumn label="Hour" values={hours} value={displayHour} onChange={(hour) => setHourChoice(hour, false)} />
+          <TimeDrumColumn label="Minute" values={allMinutes} value={parsed.minutes} onChange={(minutes) => commitParts({ ...parsed, minutes })} />
         </div>
       )}
-
       {/* MODE 4: Radial Clock Dial */}
       {mode === 'radial-dial' && (
         <div className="space-y-2 flex flex-col items-center">

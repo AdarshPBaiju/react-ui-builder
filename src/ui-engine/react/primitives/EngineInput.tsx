@@ -33,6 +33,9 @@ export interface EngineInputProps
   onClear?: () => void;
   error?: boolean;
   wrapperClassName?: string;
+  surfaceClassName?: string;
+  /** The surrounding field provides the surface and focus indicator. */
+  embedded?: boolean;
 }
 
 /**
@@ -51,15 +54,29 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
       onClear,
       error = false,
       wrapperClassName = '',
+      surfaceClassName,
+      embedded = false,
       className = '',
       value,
       disabled,
       readOnly,
+      'aria-invalid': ariaInvalid,
       ...rest
     },
     ref
   ) => {
     const controls = useOptionalUIControl();
+    if (embedded) {
+      return <input
+        {...rest}
+        ref={ref}
+        value={value}
+        disabled={disabled}
+        readOnly={readOnly}
+        aria-invalid={error || ariaInvalid}
+        className={`uie-input-el ${className}`}
+      />;
+    }
     const variant = variantProp ?? controls?.resolved.forms.inputVariant ?? 'outlined';
     const strVal = value === undefined || value === null ? '' : String(value);
     const hasClear = clearable && strVal.length > 0 && !disabled && !readOnly;
@@ -74,8 +91,8 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
           value={value}
           disabled={disabled}
           readOnly={readOnly}
-          aria-invalid={error || rest['aria-invalid']}
-          className={`uie-input-base ${sizeCls} ${variantCls} ${
+          aria-invalid={error || ariaInvalid}
+          className={`${surfaceClassName ?? `uie-input-base ${sizeCls} ${variantCls}`} ${
             error ? 'uie-input-error' : ''
           } ${wrapperClassName} ${className}`}
           {...rest}
@@ -85,7 +102,7 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
 
     return (
       <div
-        className={`uie-input-base ${sizeCls} ${variantCls} uie-input-group relative items-center !p-0 ${
+        className={`${surfaceClassName ?? `uie-input-base ${sizeCls} ${variantCls}`} uie-input-group relative items-center !p-0 ${
           error ? 'uie-input-error' : ''
         } ${disabled ? 'cursor-not-allowed' : ''} ${wrapperClassName}`}
       >
@@ -95,7 +112,7 @@ export const EngineInput = forwardRef<HTMLInputElement, EngineInputProps>(
           value={value}
           disabled={disabled}
           readOnly={readOnly}
-          aria-invalid={error || rest['aria-invalid']}
+          aria-invalid={error || ariaInvalid}
           className={`uie-input-el ${hasClear ? '!pe-8' : ''} ${className}`}
           {...rest}
         />
@@ -237,28 +254,33 @@ export interface EngineTextareaProps extends React.TextareaHTMLAttributes<HTMLTe
   variant?: EngineInputVariant;
   error?: boolean;
   showCount?: boolean;
+  surfaceClassName?: string;
 }
 
 /**
  * Optimized UI-Engine Textarea primitive with single focus border and optional character counter.
  */
 export const EngineTextarea = forwardRef<HTMLTextAreaElement, EngineTextareaProps>(
-  ({ size = 'sm', variant: variantProp, error = false, showCount = false, className = '', value, ...rest }, ref) => {
+  ({ size = 'sm', variant: variantProp, error = false, showCount = false, surfaceClassName, className = '', value, 'aria-invalid': ariaInvalid, ...rest }, ref) => {
     const controls = useOptionalUIControl();
     const variant = variantProp ?? controls?.resolved.forms.inputVariant ?? 'outlined';
     const strVal = typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
+    const control = (
+      <textarea
+        ref={ref}
+        value={value}
+        aria-invalid={error || ariaInvalid}
+        className={`${surfaceClassName ?? `uie-input-base ${SIZE_CLASS[size]} ${VARIANT_CLASS[variant]}`} min-h-[76px] py-2 leading-relaxed ${
+          error ? 'uie-input-error' : ''
+        } ${className}`}
+        {...rest}
+      />
+    );
+    if (!showCount) return control;
     return (
       <div className="w-full space-y-1">
-        <textarea
-          ref={ref}
-          value={value}
-          aria-invalid={error || rest['aria-invalid']}
-          className={`uie-input-base ${SIZE_CLASS[size]} ${VARIANT_CLASS[variant]} min-h-[76px] py-2 leading-relaxed ${
-            error ? 'uie-input-error' : ''
-          } ${className}`}
-          {...rest}
-        />
-        {showCount && strVal.length > 0 && (
+        {control}
+        {strVal.length > 0 && (
           <div className="flex justify-end text-[10px] font-mono tabular-nums text-[var(--uie-text-muted)]">
             {strVal.length} chars
           </div>
@@ -345,6 +367,59 @@ export const EngineCheckbox: React.FC<EngineCheckboxProps> = ({
     </label>
   );
 };
+
+export interface EngineCheckboxControlProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> {
+  size?: number;
+  type?: string;
+}
+
+/** A custom checkbox control for use inside an existing label or form row. */
+export const EngineCheckboxControl = React.forwardRef<HTMLInputElement, EngineCheckboxControlProps>(
+  ({ checked, defaultChecked, disabled, className = '', style, type = 'checkbox', ...rest }, ref) => (
+    <span className={`relative inline-flex shrink-0 align-middle ${className}`} style={style}>
+      <input
+        ref={ref}
+        type={type}
+        checked={checked}
+        defaultChecked={defaultChecked}
+        disabled={disabled}
+        className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        {...rest}
+      />
+      <span
+        aria-hidden="true"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-[var(--uie-checkbox-radius,4px)] border border-[var(--uie-checkbox-border,var(--uie-border-strong))] bg-[var(--uie-checkbox-surface,var(--uie-bg-surface))] text-[var(--uie-checkbox-mark,var(--uie-on-accent))] transition-colors after:content-['✓'] after:scale-75 after:opacity-0 peer-checked:border-[var(--uie-checkbox-checked,var(--uie-accent-primary))] peer-checked:bg-[var(--uie-checkbox-checked,var(--uie-accent-primary))] peer-checked:after:opacity-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--uie-focus-border-color,var(--uie-accent-primary))] peer-disabled:opacity-50"
+      >
+      </span>
+    </span>
+  )
+);
+EngineCheckboxControl.displayName = 'EngineCheckboxControl';
+
+export interface EngineRadioControlProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> {
+  type?: string;
+}
+
+/** A custom radio control for use inside an existing label or form row. */
+export const EngineRadioControl = React.forwardRef<HTMLInputElement, EngineRadioControlProps>(
+  ({ className = '', type = 'radio', ...rest }, ref) => (
+    <span className={`relative inline-flex h-4 w-4 shrink-0 align-middle ${className}`}>
+      <input
+        ref={ref}
+        type={type}
+        className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        {...rest}
+      />
+      <span
+        aria-hidden="true"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--uie-radio-border,var(--uie-border-strong))] bg-[var(--uie-radio-surface,var(--uie-bg-surface))] transition-colors after:h-2 after:w-2 after:rounded-full after:bg-[var(--uie-radio-mark,var(--uie-on-accent))] after:opacity-0 peer-checked:border-[var(--uie-radio-checked,var(--uie-accent-primary))] peer-checked:bg-[var(--uie-radio-checked,var(--uie-accent-primary))] peer-checked:after:opacity-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--uie-focus-border-color,var(--uie-accent-primary))] peer-disabled:opacity-50"
+      />
+    </span>
+  )
+);
+EngineRadioControl.displayName = 'EngineRadioControl';
 
 export interface EngineRadioProps {
   name: string;

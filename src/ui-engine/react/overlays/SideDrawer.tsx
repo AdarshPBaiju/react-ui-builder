@@ -1,3 +1,4 @@
+import { EngineSelect } from '../primitives/EngineSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -280,7 +281,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 <label className="sr-only" htmlFor="uie-drawer-placement">Drawer placement</label>
               )}
               {placementOptions.length > 1 && (
-                <select
+                <EngineSelect
                   id="uie-drawer-placement"
                   aria-label="Drawer placement"
                   value={activeSide}
@@ -292,7 +293,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                   className="h-7 rounded border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] px-2 text-xs"
                 >
                   {placementOptions.map((placement) => <option key={placement} value={placement}>{placement}</option>)}
-                </select>
+                </EngineSelect>
               )}
               {headerActions}
               <IconButton

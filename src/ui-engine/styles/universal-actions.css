@@ -1,0 +1,45 @@
+/* Hallmark · component: universal workspace controls · genre: modern-minimal · theme: engine tokens · states: 8 · contrast: token-driven · v2.0.0 */
+/* Critique: Existing engine tokens stay in place; shared selectors give reusable actions complete feedback. */
+@layer ui-engine {
+  [data-uie-universal-actions] button {
+    transition:background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+  }
+
+  [data-uie-universal-actions] button:hover:not(:disabled) {
+    filter:brightness(.97);
+  }
+
+  [data-uie-universal-actions] button:focus-visible {
+    outline:2px solid var(--uie-accent-primary);
+    outline-offset:2px;
+    transition:none;
+  }
+
+  [data-uie-universal-actions] button:active:not(:disabled) {
+    transform:translateY(1px);
+  }
+
+  [data-uie-universal-actions] button:disabled {
+    cursor:not-allowed;
+    opacity:.56;
+  }
+
+  [data-uie-universal-actions] button[aria-busy="true"] {
+    cursor:progress;
+  }
+
+  [data-uie-universal-actions] button[aria-invalid="true"] {
+    outline:2px solid var(--uie-danger);
+    outline-offset:2px;
+  }
+
+  [data-uie-universal-actions] button[data-state="success"] {
+    color:var(--uie-success);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-uie-universal-actions] button {
+      transition:none;
+    }
+  }
+}

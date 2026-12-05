@@ -38,7 +38,7 @@ export const OtpInputField: React.FC<FieldComponentProps & { inputId: string }> 
     };
 
     return (
-      <div id={inputId} className="inline-flex flex-wrap items-center gap-2" role="group" aria-label={field.label}>
+      <div id={inputId} className="flex w-full min-w-0 flex-wrap items-center gap-2" role="group" aria-label={field.label}>
         {digits.map((char, idx) => (
           <EngineInput
             key={idx}
@@ -132,7 +132,8 @@ export const TagInputField: React.FC<FieldComponentProps & { variantClass: strin
           ))}
 
           {!readOnly && (
-            <input
+            <EngineInput
+              embedded
               id={inputId}
               type="text"
               value={draft}
@@ -158,7 +159,7 @@ export const TagInputField: React.FC<FieldComponentProps & { variantClass: strin
                 if (draft.trim()) addTag(draft);
                 else onBlur();
               }}
-              className="flex-1 min-w-[110px] bg-transparent border-0 outline-none text-xs text-[var(--uie-text-primary)] placeholder:text-[var(--uie-text-muted)]"
+              className="!min-h-6 !min-w-[min(110px,100%)] !p-0 text-xs"
             />
           )}
         </div>

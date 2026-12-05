@@ -1,3 +1,4 @@
+import { EngineInput } from '../../primitives/EngineInput';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pipette, Sparkles, X } from 'lucide-react';
 import { formatColor, parseColorString } from '../../../core/engines/color-engine/color-spaces';
@@ -201,7 +202,8 @@ export const ColorTriggerInput: React.FC<
             style={{ background: strVal }}
           />
 
-          <input
+          <EngineInput
+            embedded
             id={inputId}
             type="text"
             value={strVal}
@@ -217,7 +219,7 @@ export const ColorTriggerInput: React.FC<
               }
               onBlur();
             }}
-            className="uie-input-el font-mono text-xs"
+            className="font-mono text-xs"
           />
 
           {!isGradient && (
@@ -237,7 +239,7 @@ export const ColorTriggerInput: React.FC<
             type="button"
             aria-label="Pick color from screen"
             onClick={handleEyeDropper}
-            className="h-[var(--uie-input-h)] px-2.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-secondary)] cursor-pointer transition-colors shrink-0"
+            className="uie-specialty-input h-[var(--uie-input-h)] px-2.5 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:bg-[var(--uie-bg-hover)] text-[var(--uie-text-secondary)] cursor-pointer transition-colors shrink-0"
           >
             <Pipette className="w-4 h-4" />
           </EngineButton>

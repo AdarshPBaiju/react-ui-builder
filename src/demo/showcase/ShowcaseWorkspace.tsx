@@ -45,6 +45,7 @@ import { ShowcaseQuestionnaireView } from './views/ShowcaseQuestionnaireView';
 import { ShowcasePluginsStudioView } from './views/ShowcasePluginsStudioView';
 import { ShowcaseSecurityView } from './views/ShowcaseSecurityView';
 import { ShowcaseEngineLabView } from './views/ShowcaseEngineLabView';
+import { ShowcaseUniversalComponentsView } from './views/ShowcaseUniversalComponentsView';
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -66,6 +67,12 @@ const NAV_ITEMS: NavItem[] = [
         badge: 'BigInt GL',
         dotColor: '#06b6d4',
         icon: <FileSpreadsheet className="w-4 h-4" />,
+      },
+      {
+        id: 'universal-components',
+        label: 'Universal components',
+        badge: 'Reusable',
+        icon: <Layers className="w-4 h-4" />,
       },
     ],
   },
@@ -162,6 +169,7 @@ const VALID_ROUTES: ShowcaseRouteId[] = [
   'plugins-studio',
   'security-auth',
   'engine-lab',
+  'universal-components',
 ];
 
 export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onBackToMain }) => {
@@ -310,6 +318,8 @@ export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onB
         return <ShowcaseSecurityView />;
       case 'engine-lab':
         return <ShowcaseEngineLabView />;
+      case 'universal-components':
+        return <ShowcaseUniversalComponentsView />;
     }
   };
 

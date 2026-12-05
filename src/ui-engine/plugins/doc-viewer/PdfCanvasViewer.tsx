@@ -1,3 +1,4 @@
+import { EngineInput } from '../../react/primitives/EngineInput';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
@@ -90,7 +91,7 @@ export const PdfCanvasViewer: React.FC<{ src: string; name: string; zoom: number
   return <div className="flex h-full min-h-0 w-full flex-col" aria-label={`${name} PDF viewer`}>
     <div className="flex shrink-0 items-center justify-center gap-2 border-b border-[var(--uie-border-subtle)] bg-[var(--uie-bg-elevated)] px-3 py-1.5 text-xs">
       <button type="button" disabled={currentPage <= 1} aria-label="Previous page" onClick={() => jumpToPage(currentPage - 1)} className="rounded p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--uie-accent-primary)]"><ChevronLeft className="h-4 w-4" /></button>
-      <label className="flex items-center gap-1">Page <input aria-label="PDF page number" type="number" min={1} max={pageCount.current || 1} value={pageDraft} onChange={(event) => setPageDraft(event.target.value)} onBlur={() => jumpToPage(Number(pageDraft))} onKeyDown={(event) => { if (event.key === 'Enter') { jumpToPage(Number(pageDraft)); event.currentTarget.blur(); } }} className="w-14 rounded border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] px-1 py-0.5" /> / {pageCount.current || '…'}</label>
+      <label className="flex items-center gap-1">Page <EngineInput aria-label="PDF page number" type="number" min={1} max={pageCount.current || 1} value={pageDraft} onChange={(event) => setPageDraft(event.target.value)} onBlur={() => jumpToPage(Number(pageDraft))} onKeyDown={(event) => { if (event.key === 'Enter') { jumpToPage(Number(pageDraft)); event.currentTarget.blur(); } }} className="w-14 rounded border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] px-1 py-0.5" /> / {pageCount.current || '…'}</label>
       <button type="button" disabled={currentPage >= pageCount.current} aria-label="Next page" onClick={() => jumpToPage(currentPage + 1)} className="rounded p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--uie-accent-primary)]"><ChevronRight className="h-4 w-4" /></button>
       <span className="text-[var(--uie-text-muted)]">Scroll to read <span className="sr-only">at </span>{Math.round(zoom * 100)}% zoom</span>
     </div>

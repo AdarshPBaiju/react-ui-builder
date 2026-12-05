@@ -14,31 +14,45 @@ export interface StyledSelectOption {
 }
 
 export interface StyledSelectProps {
+  id?: string;
   value: string;
   onChange: (nextValue: string) => void;
   options: StyledSelectOption[];
   placeholder?: string;
   ariaLabel?: string;
+  ariaLabelledBy?: string;
   searchable?: boolean;
   size?: 'xs' | 'sm' | 'md';
   disabled?: boolean;
   className?: string;
+  triggerClassName?: string;
   menuClassName?: string;
   leadingIcon?: React.ReactNode;
+  style?: React.CSSProperties;
+  ariaDescribedBy?: string;
+  ariaInvalid?: boolean;
+  ariaRequired?: boolean;
 }
 
 export const StyledSelect: React.FC<StyledSelectProps> = ({
+  id,
   value,
   onChange,
   options,
   placeholder = 'Select…',
   ariaLabel,
+  ariaLabelledBy,
   searchable,
   size = 'sm',
   disabled = false,
   className = '',
+  triggerClassName = '',
   menuClassName = '',
   leadingIcon,
+  style,
+  ariaDescribedBy,
+  ariaInvalid,
+  ariaRequired,
 }) => {
   const { t } = useI18n();
   const controls = useOptionalUIControl();
@@ -48,6 +62,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
@@ -96,6 +111,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
     if (opt.disabled) return;
     onChange(opt.value);
     setOpen(false);
+    triggerRef.current?.focus();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -107,12 +123,20 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
       return;
     }
     if (!open) return;
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'Escape') {
       e.preventDefault();
-      setActiveIdx((i) => Math.min(filtered.length - 1, i + 1));
-    } else if (e.key === 'ArrowUp') {
+      e.stopPropagation();
+      setOpen(false);
+      triggerRef.current?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIdx((i) => Math.max(0, i - 1));
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActiveIdx((current) => {
+        for (let index = current + step; index >= 0 && index < filtered.length; index += step) {
+          if (!filtered[index].disabled) return index;
+        }
+        return current;
+      });
     } else if (e.key === 'Enter' && filtered[activeIdx]) {
       e.preventDefault();
       commit(filtered[activeIdx]);
@@ -120,10 +144,16 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
   };
 
   return (
-    <div ref={rootRef} className={`relative w-full min-w-0 ${className}`}>
+    <div ref={rootRef} style={style} className={`relative w-full min-w-0 ${className}`}>
       <EngineButton
+        ref={triggerRef}
         role="combobox"
+        id={id}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid || undefined}
+        aria-required={ariaRequired || undefined}
         aria-expanded={open}
         aria-controls={listId}
         aria-haspopup="listbox"
@@ -141,7 +171,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
         }}
         className={`uie-input-base ${heightCls} uie-input-${inputVariant} w-full min-w-0 flex items-center justify-between gap-2 text-left ${
           open ? 'uie-focus-active' : ''
-        }`}
+        } ${triggerClassName}`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0 flex-1">
           {leadingIcon && <span className="shrink-0 text-[var(--uie-text-muted)]">{leadingIcon}</span>}

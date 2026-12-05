@@ -719,6 +719,20 @@ export interface DataTableBlockProps<TRow extends Record<string, unknown> = Reco
   onRefresh?: () => void;
   /** Shows skeleton rows while data is loading; overrides schema.loading.initial. */
   isLoading?: boolean;
+  /** Opt-in body sizing. Omit to preserve schema.maxBodyHeight and the existing layout. */
+  heightMode?: 'content' | 'viewport';
+  /** Minimum/maximum complete table frame height in pixels for content sizing. */
+  minHeight?: number;
+  maxHeight?: number;
+  /** Extra viewport space reserved below the table in viewport mode. */
+  viewportOffset?: number;
+  /** Whether the user can switch between content and available-screen sizing. */
+  allowHeightModeSwitch?: boolean;
+  /** Optional renderer for applications that want a fully custom mode switch. */
+  renderHeightModeControl?: (mode: 'content' | 'viewport', setMode: (mode: 'content' | 'viewport') => void) => React.ReactNode;
+  /** Styling hooks for the sizing controls and scroll viewport. */
+  heightControlClassName?: string;
+  viewportClassName?: string;
 }
 
 export function DataTableBlock<TRow extends Record<string, unknown>>({
@@ -735,14 +749,47 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
   onToolbarAction,
   onRefresh,
   isLoading,
+  heightMode: controlledHeightMode,
+  minHeight = 280,
+  maxHeight = 720,
+  viewportOffset = 24,
+  allowHeightModeSwitch = false,
+  renderHeightModeControl,
+  heightControlClassName = '',
+  viewportClassName = '',
 }: DataTableBlockProps<TRow>) {
   const { adapters } = useEngine();
   const { resolved } = useUIControl();
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const tableScrollRef = useRef<HTMLDivElement>(null);
+  const [heightMode, setHeightMode] = useState<'content' | 'viewport'>(controlledHeightMode ?? 'content');
+  const [availableHeight, setAvailableHeight] = useState(0);
   const infiniteSentinelRef = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(containerRef, 960);
+  useEffect(() => { if (controlledHeightMode) setHeightMode(controlledHeightMode); }, [controlledHeightMode]);
+  useEffect(() => {
+    if (controlledHeightMode === undefined && !allowHeightModeSwitch) return;
+    const element = containerRef.current;
+    if (!element) return;
+    let frame = 0;
+    const measure = () => {
+      const viewport = window.visualViewport?.height ?? window.innerHeight;
+      let host = element.parentElement;
+      while (host && getComputedStyle(host).overflowY === 'visible') host = host.parentElement;
+      const hostTop = host ? Math.max(0, host.getBoundingClientRect().top) : 0;
+      setAvailableHeight(Math.max(minHeight, Math.floor(viewport - hostTop - Math.max(0, viewportOffset))));
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
+    measure();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(element);
+    if (element.parentElement) observer.observe(element.parentElement);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, true);
+    window.visualViewport?.addEventListener('resize', schedule);
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('resize', schedule); window.removeEventListener('scroll', schedule, true); window.visualViewport?.removeEventListener('resize', schedule); };
+  }, [controlledHeightMode, allowHeightModeSwitch, minHeight, viewportOffset]);
 
   const effectiveStateSync: StateSyncMode =
     stateSync ??
@@ -1612,7 +1659,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     : undefined;
 
   return (
-    <div ref={containerRef} data-toolbar-layout={schema.toolbarLayout} className="min-w-0 space-y-3">
+    <div ref={containerRef} data-toolbar-layout={schema.toolbarLayout} className="min-w-0 space-y-3" data-table-height-mode={controlledHeightMode ?? (allowHeightModeSwitch ? heightMode : undefined)}>
       {/* Primary Toolbar */}
       <div className={schema.toolbarLayout === 'compact-list'
         ? 'uie-directory-toolbar'
@@ -1992,20 +2039,25 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
           })}
         </div>
       ) : (
+        <>
+        {allowHeightModeSwitch && controlledHeightMode === undefined && (
+          <div className={`flex flex-wrap items-center justify-between gap-2 ${heightControlClassName}`}>
+            <span className="text-xs text-[var(--uie-text-secondary)]">Table body height</span>
+            {renderHeightModeControl?.(heightMode, setHeightMode) ?? <div role="group" aria-label="Table height mode" className="inline-flex gap-1">
+              <Button size="xs" variant={heightMode === 'content' ? 'soft' : 'ghost'} intent="neutral" aria-pressed={heightMode === 'content'} onClick={() => setHeightMode('content')}>Fit rows</Button>
+              <Button size="xs" variant={heightMode === 'viewport' ? 'soft' : 'ghost'} intent="neutral" aria-pressed={heightMode === 'viewport'} onClick={() => setHeightMode('viewport')}>Fit screen</Button>
+            </div>}
+          </div>
+        )}
         <div
           ref={tableScrollRef}
-          style={
-            schema.maxBodyHeight
-              ? {
-                  maxHeight:
-                    typeof schema.maxBodyHeight === 'number'
-                      ? `${schema.maxBodyHeight}px`
-                      : schema.maxBodyHeight,
-                }
-              : undefined
-          }
+          style={controlledHeightMode !== undefined || allowHeightModeSwitch ? (() => {
+            const contentLimit = Math.min(Math.max(minHeight, maxHeight), Math.max(minHeight, 44 + pageRows.length * (density === 'compact' ? 30 : density === 'relaxed' ? 54 : 40)));
+            const frameHeight = heightMode === 'viewport' ? Math.max(minHeight, availableHeight) : contentLimit;
+            return { height: `${Math.max(120, frameHeight - 42)}px`, maxHeight: `${Math.max(120, frameHeight - 42)}px` };
+          })() : schema.maxBodyHeight ? { maxHeight: typeof schema.maxBodyHeight === 'number' ? `${schema.maxBodyHeight}px` : schema.maxBodyHeight } : undefined}
           data-table-viewport="true"
-          className="uie-scroll-thin overflow-auto rounded-[var(--uie-radius-lg)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] shadow-[var(--uie-shadow-sm)]"
+          className={`uie-scroll-thin overflow-auto rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] ${viewportClassName}`}
           aria-busy={tableIsLoading}
         >
           <table
@@ -2017,7 +2069,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
               Object.keys(snap.columnWidths).length > 0 ? 'w-max min-w-full' : 'w-full'
             } text-xs border-collapse`}
           >
-            <thead className={schema.maxBodyHeight ? 'sticky top-0 z-25 bg-[var(--uie-bg-subtle)]' : undefined}>
+            <thead className={schema.maxBodyHeight || controlledHeightMode !== undefined || allowHeightModeSwitch ? 'sticky top-0 z-25 bg-[var(--uie-bg-subtle)]' : undefined}>
               <tr className={`${schema.toolbarLayout === 'compact-list' ? 'bg-[var(--uie-directory-header)]' : 'bg-[var(--uie-bg-subtle)]'} border-b border-[var(--uie-border-default)] text-[11px] uppercase tracking-[0.03em]`}>
                 {schema.enableRowSelection && (
                   <th
@@ -2619,6 +2671,7 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
             <div ref={infiniteSentinelRef} className="h-2 w-full" aria-hidden="true" />
           )}
         </div>
+        </>
       )}
 
       <AnchoredPopover
@@ -2828,3 +2881,4 @@ export function DataTableBlock<TRow extends Record<string, unknown>>({
     </div>
   );
 }
+

@@ -1,3 +1,4 @@
+import { EngineCheckboxControl } from '../primitives/EngineInput';
 import React from 'react';
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
 import type {
@@ -498,7 +499,7 @@ export const FormLayoutList: React.FC<{
                           const cellVal = Boolean((matrixVal[r.id] as Record<string, unknown>)?.[c.id]);
                           return (
                             <td key={c.id} className="p-2 text-center">
-                              <input
+                              <EngineCheckboxControl
                                 type="checkbox"
                                 checked={cellVal}
                                 onChange={(e) => store.setValue(cellPath, e.target.checked, { discrete: true })}

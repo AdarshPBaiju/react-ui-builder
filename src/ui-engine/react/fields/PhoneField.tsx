@@ -178,7 +178,8 @@ export const PhoneField: React.FC<FieldComponentProps & { variantClass: string; 
           />
         </EngineButton>
 
-        <input
+        <EngineInput
+          embedded
           ref={phoneInputRef}
           id={inputId}
           type="tel"
@@ -197,7 +198,7 @@ export const PhoneField: React.FC<FieldComponentProps & { variantClass: string; 
             emitPhone(next);
           }}
           onBlur={onBlur}
-          className="uie-phone-input uie-input-el font-mono tracking-tight"
+          className="uie-phone-input font-mono tracking-tight"
         />
 
         {/* Compact non-overflowing inline validation cue */}

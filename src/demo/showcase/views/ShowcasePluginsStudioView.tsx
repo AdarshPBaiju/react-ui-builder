@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { Calendar, CalendarCheck, CalendarDays, KanbanSquare, Sparkles } from 'lucide-react';
 import { KanbanBlock } from '../../../ui-engine/plugins/collections/KanbanBlock';
 import { CalendarBlock } from '../../../ui-engine/plugins/calendar/CalendarBlock';
-import { AdvancedScheduleCalendar } from '../../../ui-engine/plugins/calendar/AdvancedScheduleCalendar';
+import { ShowcaseCalendarPreview } from './ShowcaseCalendarPreview';
 import { BookingScheduler } from '../../../ui-engine/plugins/calendar/BookingScheduler';
 import { StudioPage } from '../../../ui-engine/studio/StudioPage';
+import { DataTableBlock } from '../../../ui-engine/react/table/DataTableBlock';
 import { EngineButton } from '../../../ui-engine/react/primitives/Button';
 import { useToast } from '../../../ui-engine/react/overlays/ToastCenter';
 import {
@@ -17,17 +18,21 @@ import {
   SHOWCASE_KANBAN_COLUMNS,
   SHOWCASE_KANBAN_ITEMS,
   SHOWCASE_LEDGER_TABLE_SCHEMA,
-  SHOWCASE_SCHEDULE_CALENDAR_EVENTS,
 } from '../showcase.data';
 
 export const ShowcasePluginsStudioView: React.FC = () => {
   const { pushToast } = useToast();
-  const [panel, setPanel] = useState<'ops' | 'monthly' | 'booking' | 'studio'>('ops');
+  const [panel, setPanel] = useState<'ops' | 'monthly' | 'booking' | 'studio' | 'table-height'>('ops');
 
   return (
     <div className="space-y-4">
       <div className="p-3 rounded-[var(--uie-radius-md)] border border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
+          <EngineButton
+            aria-pressed={panel === 'table-height'}
+            onClick={() => setPanel('table-height')}
+            className={`px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5 ${panel === 'table-height' ? 'bg-[var(--uie-accent-primary)] text-[var(--uie-on-accent)]' : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'}`}
+          >Screen-aware table height</EngineButton>
           <EngineButton
             aria-pressed={panel === 'ops'}
             onClick={() => setPanel('ops')}
@@ -48,7 +53,7 @@ export const ShowcasePluginsStudioView: React.FC = () => {
                 : 'bg-[var(--uie-bg-subtle)] text-[var(--uie-text-primary)]'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" /> Advanced Monthly Calendar
+            <Calendar className="w-3.5 h-3.5" /> Advanced Monthly Calendar · Full Preview
           </EngineButton>
           <EngineButton
             aria-pressed={panel === 'booking'}
@@ -117,26 +122,12 @@ export const ShowcasePluginsStudioView: React.FC = () => {
         </div>
       )}
 
-      {panel === 'monthly' && (
-        <AdvancedScheduleCalendar
-          events={SHOWCASE_SCHEDULE_CALENDAR_EVENTS}
-          initialAnchorDate="2026-11-29"
-          onSelectEvent={(ev) =>
-            pushToast({
-              tone: 'info',
-              title: ev.title,
-              description: `${ev.date} ${ev.slotLabel ?? ''} — ${ev.subtitle ?? ''}`,
-            })
-          }
-          onSelectDateForBooking={(dateIso) => {
-            pushToast({
-              tone: 'success',
-              title: `Opened booking flow for ${dateIso}`,
-            });
-            setPanel('booking');
-          }}
-        />
-      )}
+      {panel === 'monthly' && <ShowcaseCalendarPreview />}
+
+      {panel === 'table-height' && <section className="space-y-3" aria-label="Table height preview">
+        <div><h3 className="text-sm font-semibold">Configurable table height</h3><p className="text-xs text-[var(--uie-text-secondary)]">Switch between row-fit sizing and the available screen area. The table body scrolls independently and keeps its header visible.</p></div>
+        <DataTableBlock schema={SHOWCASE_LEDGER_TABLE_SCHEMA} allowHeightModeSwitch minHeight={280} maxHeight={720} viewportOffset={40} stateSync="state" />
+      </section>}
 
       {panel === 'booking' && (
         <BookingScheduler

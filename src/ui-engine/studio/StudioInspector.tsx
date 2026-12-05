@@ -1,3 +1,5 @@
+import { EngineTextarea, EngineInput, EngineCheckboxControl } from '../react/primitives/EngineInput';
+import { EngineSelect } from '../react/primitives/EngineSelect';
 import React, { useEffect, useState } from 'react';
 import { Code, Plus, Trash2 } from 'lucide-react';
 import type { ComparisonOp, ComputeOp, FieldCondition } from '../core/schemas/expression.types';
@@ -81,7 +83,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         </div>
         <div>
           <label className="block font-semibold mb-1">Form Title</label>
-          <input
+          <EngineInput
             type="text"
             value={schema.title ?? ''}
             onChange={(e) => onUpdateSchema((s) => ({ ...s, title: e.target.value }))}
@@ -90,7 +92,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         </div>
         <div>
           <label className="block font-semibold mb-1">Description</label>
-          <textarea
+          <EngineTextarea
             rows={2}
             value={schema.description ?? ''}
             onChange={(e) => onUpdateSchema((s) => ({ ...s, description: e.target.value }))}
@@ -100,7 +102,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block font-semibold mb-1">Submit Label</label>
-            <input
+            <EngineInput
               type="text"
               value={schema.submitLabel ?? 'Submit'}
               onChange={(e) => onUpdateSchema((s) => ({ ...s, submitLabel: e.target.value }))}
@@ -109,7 +111,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           </div>
           <div>
             <label className="block font-semibold mb-1">Display Mode</label>
-            <select
+            <EngineSelect
               value={schema.displayMode ?? 'edit'}
               onChange={(e) =>
                 onUpdateSchema((s) => ({
@@ -122,11 +124,11 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               <option value="edit">Edit</option>
               <option value="detail">Read-Only Detail</option>
               <option value="inline-edit">Inline Edit</option>
-            </select>
+            </EngineSelect>
           </div>
         </div>
         <label className="flex items-center gap-2 cursor-pointer">
-          <input
+          <EngineCheckboxControl
             type="checkbox"
             checked={Boolean(schema.autoSaveDraft)}
             onChange={(e) => onUpdateSchema((s) => ({ ...s, autoSaveDraft: e.target.checked }))}
@@ -149,7 +151,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           <>
             <div>
               <label className="block font-semibold mb-1">Group Title</label>
-              <input
+              <EngineInput
                 type="text"
                 value={selectedNode.title}
                 onChange={(e) =>
@@ -160,7 +162,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             </div>
             <div>
               <label className="block font-semibold mb-1">Group Subtitle</label>
-              <input
+              <EngineInput
                 type="text"
                 value={selectedNode.subtitle ?? ''}
                 onChange={(e) =>
@@ -173,7 +175,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         ) : (
           <div>
             <label className="block font-semibold mb-1">Columns (1–12)</label>
-            <input
+            <EngineInput
               type="number"
               min={1}
               max={12}
@@ -246,7 +248,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                   active ? 'border-[var(--uie-accent-primary)] bg-[var(--uie-accent-soft)]/50' : 'border-[var(--uie-border-subtle)]'
                 }`}
               >
-                <input
+                <EngineInput
                   type="text"
                   value={titleVal}
                   onChange={(e) => {
@@ -300,7 +302,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
       <div className="space-y-3 text-xs">
         <div>
           <label className="block font-semibold mb-1">Repeater Title</label>
-          <input
+          <EngineInput
             type="text"
             value={selectedNode.label}
             onChange={(e) =>
@@ -312,7 +314,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block font-semibold mb-1">Mode</label>
-            <select
+            <EngineSelect
               value={selectedNode.mode ?? 'editable-grid'}
               onChange={(e) =>
                 onUpdateNode((n) =>
@@ -326,11 +328,11 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               <option value="editable-grid">Editable Grid</option>
               <option value="cards">Cards</option>
               <option value="table">Table</option>
-            </select>
+            </EngineSelect>
           </div>
           <div>
             <label className="block font-semibold mb-1">Row Editor Surface</label>
-            <select
+            <EngineSelect
               value={selectedNode.rowEditor?.defaultSurface ?? 'drawer-right'}
               onChange={(e) =>
                 onUpdateNode((n) =>
@@ -352,7 +354,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               <option value="drawer-left">Drawer Left</option>
               <option value="drawer-bottom">Drawer Bottom</option>
               <option value="modal">Modal</option>
-            </select>
+            </EngineSelect>
           </div>
         </div>
       </div>
@@ -409,7 +411,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
       {/* Basics & Layout */}
       <div>
         <label className="block font-semibold mb-1">Label</label>
-        <input
+        <EngineInput
           type="text"
           value={selectedNode.label}
           onChange={(e) => onUpdateField((n) => ({ ...n, label: e.target.value }))}
@@ -420,7 +422,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="block font-semibold mb-1">Field Name</label>
-          <input
+          <EngineInput
             type="text"
             value={selectedNode.name}
             onChange={(e) => onUpdateField((n) => ({ ...n, name: e.target.value }))}
@@ -429,7 +431,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         </div>
         <div>
           <label className="block font-semibold mb-1">Placeholder</label>
-          <input
+          <EngineInput
             type="text"
             value={selectedNode.placeholder ?? ''}
             onChange={(e) => onUpdateField((n) => ({ ...n, placeholder: e.target.value || undefined }))}
@@ -441,7 +443,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
       <div className="grid grid-cols-3 gap-1.5">
         <div>
           <label className="block font-semibold mb-1">Col Span</label>
-          <input
+          <EngineInput
             type="number"
             min={1}
             max={12}
@@ -455,7 +457,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         </div>
         <div>
           <label className="block font-semibold mb-1">Variant</label>
-          <select
+          <EngineSelect
             value={selectedNode.uiOverride?.variant ?? ''}
             onChange={(e) =>
               onUpdateField((n) => ({
@@ -472,11 +474,11 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <option value="glass">Glass</option>
             <option value="brutal">Brutal</option>
             <option value="dotted">Dotted border</option>
-          </select>
+          </EngineSelect>
         </div>
         <div>
           <label className="block font-semibold mb-1">Size</label>
-          <select
+          <EngineSelect
             value={selectedNode.uiOverride?.size ?? ''}
             onChange={(e) =>
               onUpdateField((n) => ({
@@ -490,14 +492,14 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <option value="sm">SM</option>
             <option value="md">MD</option>
             <option value="lg">LG</option>
-          </select>
+          </EngineSelect>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="block font-semibold mb-1">Label Placement</label>
-          <select
+          <EngineSelect
             value={selectedNode.uiOverride?.labelPlacement ?? ''}
             onChange={(e) =>
               onUpdateField((n) => ({
@@ -514,19 +516,19 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <option value="top">Top</option>
             <option value="left-inline">Inline Left</option>
             <option value="hidden">Hidden</option>
-          </select>
+          </EngineSelect>
         </div>
         <div>
           <label className="block font-semibold mb-1">Prefix / Suffix</label>
           <div className="grid grid-cols-2 gap-1">
-            <input
+            <EngineInput
               type="text"
               placeholder="Pre"
               value={selectedNode.prefix ?? ''}
               onChange={(e) => onUpdateField((n) => ({ ...n, prefix: e.target.value || undefined }))}
               className={`${inputClassName}`}
             />
-            <input
+            <EngineInput
               type="text"
               placeholder="Suf"
               value={selectedNode.suffix ?? ''}
@@ -549,7 +551,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             Phone Configuration
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <select
+            <EngineSelect
               aria-label="Default phone country"
               value={selectedNode.phoneConfig?.defaultCountry ?? 'IN'}
               onChange={(e) =>
@@ -565,9 +567,9 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                   {c.name} ({c.dialCode})
                 </option>
               ))}
-            </select>
+            </EngineSelect>
             <label className="inline-flex items-center gap-1.5 px-2 cursor-pointer">
-              <input
+              <EngineCheckboxControl
                 type="checkbox"
                 checked={Boolean(selectedNode.phoneConfig?.allowExtension)}
                 onChange={(e) =>
@@ -593,7 +595,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-[11px] font-semibold mb-1">Output Format</label>
-              <select
+              <EngineSelect
                 aria-label="Rich text output format"
                 value={selectedNode.richTextConfig?.outputFormat ?? 'html'}
                 onChange={(e) =>
@@ -610,11 +612,11 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 <option value="html">Sanitized HTML</option>
                 <option value="markdown">Markdown</option>
                 <option value="plain-text">Plain Text</option>
-              </select>
+              </EngineSelect>
             </div>
             <div>
               <label className="block text-[11px] font-semibold mb-1">Min Height (px)</label>
-              <input
+              <EngineInput
                 type="number"
                 min={96}
                 max={640}
@@ -637,7 +639,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           <div className="grid grid-cols-2 gap-2 items-end">
             <div>
               <label className="block text-[11px] font-semibold mb-1">Max Characters</label>
-              <input
+              <EngineInput
                 type="number"
                 min={0}
                 placeholder="Unlimited"
@@ -658,7 +660,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               />
             </div>
             <label className="inline-flex items-center gap-1.5 h-8 px-2 cursor-pointer">
-              <input
+              <EngineCheckboxControl
                 type="checkbox"
                 checked={Boolean(selectedNode.richTextConfig?.allowImages)}
                 onChange={(e) =>
@@ -687,7 +689,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-[11px] font-semibold mb-1">Frame Shape</label>
-              <select
+              <EngineSelect
                 aria-label="Avatar frame shape"
                 value={selectedNode.avatarConfig?.shape ?? 'circle'}
                 onChange={(e) =>
@@ -704,11 +706,11 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 <option value="circle">Circle</option>
                 <option value="square">Square</option>
                 <option value="rounded-square">Rounded Square</option>
-              </select>
+              </EngineSelect>
             </div>
             <div>
               <label className="block text-[11px] font-semibold mb-1">Max Size (KB)</label>
-              <input
+              <EngineInput
                 type="number"
                 min={10}
                 max={2048}
@@ -729,7 +731,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             </div>
           </div>
           <label className="inline-flex items-center gap-1.5 px-2 cursor-pointer">
-            <input
+            <EngineCheckboxControl
               type="checkbox"
               checked={selectedNode.avatarConfig?.enableCrop !== false}
               onChange={(e) =>
@@ -749,7 +751,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
       {(selectedNode.type === 'currency' || selectedNode.type === 'number' || selectedNode.type === 'slider') && (
         <div className="pt-2 border-t border-[var(--uie-border-subtle)] grid grid-cols-2 gap-2">
           {selectedNode.type === 'currency' && (
-            <input
+            <EngineInput
               type="text"
               placeholder="Currency (USD/INR)"
               value={selectedNode.currencyCode ?? 'USD'}
@@ -757,7 +759,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               className={`${inputClassName} font-mono`}
             />
           )}
-          <input
+          <EngineInput
             type="number"
             placeholder="Step"
             value={selectedNode.step ?? ''}
@@ -811,7 +813,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         </div>
         <div className="flex flex-wrap gap-3">
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input
+            <EngineCheckboxControl
               type="checkbox"
               checked={Boolean(selectedNode.validation?.required)}
               onChange={(e) =>
@@ -825,7 +827,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <span className="font-semibold">Required</span>
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input
+            <EngineCheckboxControl
               type="checkbox"
               checked={Boolean(selectedNode.validation?.email)}
               onChange={(e) =>
@@ -839,7 +841,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <span>Email</span>
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input
+            <EngineCheckboxControl
               type="checkbox"
               checked={Boolean(selectedNode.validation?.url)}
               onChange={(e) =>
@@ -854,7 +856,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           </label>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <input
+          <EngineInput
             type="number"
             placeholder="Min / MinLen"
             value={selectedNode.validation?.min ?? selectedNode.validation?.minLength ?? ''}
@@ -868,7 +870,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             }}
             className={`${inputClassName} font-mono`}
           />
-          <input
+          <EngineInput
             type="number"
             placeholder="Max / MaxLen"
             value={selectedNode.validation?.max ?? selectedNode.validation?.maxLength ?? ''}
@@ -883,7 +885,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             className={`${inputClassName} font-mono`}
           />
         </div>
-        <input
+        <EngineInput
           type="text"
           placeholder="Regex pattern (e.g. ^[A-Z]+$)"
           value={selectedNode.validation?.pattern ?? ''}
@@ -902,7 +904,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--uie-text-muted)]">
           Questionnaire Logic (Conditions)
         </div>
-        <select
+        <EngineSelect
           aria-label="Condition source field"
           value={visibleCondition?.field ?? ''}
           onChange={(e) => {
@@ -924,11 +926,11 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 Show when "{f.label}"…
               </option>
             ))}
-        </select>
+        </EngineSelect>
 
         {visibleCondition && (
           <div className="grid grid-cols-2 gap-1.5">
-            <select
+            <EngineSelect
               aria-label="Condition operator"
               value={visibleCondition.op}
               onChange={(e) =>
@@ -946,9 +948,9 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               <option value="empty">Is Empty</option>
               <option value="gt">Greater than</option>
               <option value="lt">Less than</option>
-            </select>
+            </EngineSelect>
             {visibleCondition.op !== 'notEmpty' && visibleCondition.op !== 'empty' && (
-              <input
+              <EngineInput
                 type="text"
                 placeholder="Match value…"
                 value={String(visibleCondition.value ?? '')}
@@ -967,7 +969,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         {visibleCondition && (
           <div className="flex flex-wrap gap-3 pt-0.5">
             <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
+              <EngineCheckboxControl
                 type="checkbox"
                 checked={Boolean(reqCondition)}
                 onChange={(e) =>
@@ -981,7 +983,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               <span>Require when matched</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
+              <EngineCheckboxControl
                 type="checkbox"
                 checked={Boolean(disabledCondition)}
                 onChange={(e) =>
@@ -1004,7 +1006,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           Compute Formula (DAG)
         </div>
         <div className="grid grid-cols-2 gap-1.5">
-          <select
+          <EngineSelect
             aria-label="Compute formula operation"
             value={declCompute?.op ?? ''}
             onChange={(e) => {
@@ -1022,9 +1024,9 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <option value="subtract">Subtract</option>
             <option value="divide">Divide</option>
             <option value="concat">Concat</option>
-          </select>
+          </EngineSelect>
           {declCompute && (
-            <input
+            <EngineInput
               type="text"
               placeholder="field1, field2"
               value={(declCompute.args ?? []).join(', ')}
@@ -1049,7 +1051,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
           ID Masking & RBAC (FE / BE)
         </div>
         <label className="flex items-center gap-2 cursor-pointer">
-          <input
+          <EngineCheckboxControl
             type="checkbox"
             checked={Boolean(selectedNode.masking?.enabled)}
             onChange={(e) =>
@@ -1072,7 +1074,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
         {selectedNode.masking?.enabled && (
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-1.5">
-              <select
+              <EngineSelect
                 aria-label="Field masking mode"
                 value={selectedNode.masking.mode ?? 'inherit'}
                 onChange={(e) =>
@@ -1087,8 +1089,8 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 <option value="fe">FE Masking</option>
                 <option value="be">BE Masked</option>
                 <option value="hybrid">Hybrid</option>
-              </select>
-              <select
+              </EngineSelect>
+              <EngineSelect
                 aria-label="Field masking strategy"
                 value={selectedNode.masking.strategy ?? 'last4'}
                 onChange={(e) =>
@@ -1106,10 +1108,10 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 <option value="phone">Phone</option>
                 <option value="email">Email</option>
                 <option value="full">Full Redact</option>
-              </select>
+              </EngineSelect>
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
-              <input
+              <EngineCheckboxControl
                 type="checkbox"
                 checked={selectedNode.masking.allowReveal !== false}
                 onChange={(e) =>
@@ -1129,7 +1131,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
       {isTemporalSelected && (
         <div className="pt-2 border-t border-[var(--uie-border-subtle)] space-y-1">
           <label className="block font-semibold">UTC Timezone Behavior</label>
-          <select
+          <EngineSelect
             value={selectedNode.temporalConfig?.utcDisplayMode ?? 'inherit'}
             onChange={(e) =>
               onUpdateField((n) => ({
@@ -1146,7 +1148,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
             <option value="preserve-be">Preserve Exact BE Time</option>
             <option value="auto-local">Auto-Format UTC → Local Zone</option>
             <option value="target-zone">Convert to Configured Zone</option>
-          </select>
+          </EngineSelect>
         </div>
       )}
 
@@ -1166,7 +1168,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
 
         {formOverrideOpen && (
           <div className="space-y-1.5">
-            <textarea
+            <EngineTextarea
               rows={4}
               aria-label="Developer override JSON patch"
               value={overrideDraft}

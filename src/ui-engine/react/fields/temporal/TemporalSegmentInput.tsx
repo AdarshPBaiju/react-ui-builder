@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Globe, X } from 'lucide-react';
+import { ArrowRight, Calendar, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Globe, X } from 'lucide-react';
 import {
   buildCalendarMonthGrid,
   buildTemporalOutputValue,
@@ -453,6 +453,7 @@ export const TemporalSegmentInput: React.FC<
   }, []);
 
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [rangeTimeEdge, setRangeTimeEdge] = useState<'start' | 'end'>('start');
   const [dateTimePane, setDateTimePane] = useState<'date' | 'time'>('date');
   const inputSize = compact ? 'sm' : field.uiOverride?.size ?? resolved.forms.inputSize ?? 'md';
   const [activeSeg, setActiveSeg] = useState<DateSegmentKey | TimeSegmentKey>('day');
@@ -918,6 +919,7 @@ export const TemporalSegmentInput: React.FC<
   }
 
   if (isRange) {
+    const isTimeRange = field.type === 'time-range';
     const range = (value && typeof value === 'object' ? value : { start: '', end: '' }) as {
       start?: string;
       end?: string;
@@ -927,6 +929,22 @@ export const TemporalSegmentInput: React.FC<
 
     const startIso = startDisp.wallDate || (range.start ?? '').slice(0, 10);
     const endIso = endDisp.wallDate || (range.end ?? '').slice(0, 10);
+
+    const updateRangeTime = (edge: 'start' | 'end', time: string, discrete = false) => {
+      let next = { ...range, [edge]: time };
+      if (edge === 'start' && durationLocked) {
+        const previousStart = parseFlexibleTime(range.start ?? '');
+        const previousEnd = parseFlexibleTime(range.end ?? '');
+        const nextStart = parseFlexibleTime(time);
+        if (previousStart && previousEnd && nextStart) {
+          const { nextEnd } = shiftEndPreservingDuration(
+            previousStart, previousEnd, nextStart, field.temporalConfig?.allowOvernightShift ?? true
+          );
+          next = { ...next, end: formatTime24({ hour: nextEnd.hours, minute: nextEnd.minutes }) };
+        }
+      }
+      onChange(next, { discrete });
+    };
 
     const handleRangeCellClick = (iso: string) => {
       if (!startIso || (startIso && endIso)) {
@@ -964,31 +982,14 @@ export const TemporalSegmentInput: React.FC<
               disabled={disabled}
               readOnly={readOnly}
               error={hasError}
-              onChange={(e) => {
-                const nextStartVal = e.target.value;
-                if (field.type === 'time-range' && durationLocked) {
-                  const prevS = parseFlexibleTime(range.start ?? '');
-                  const prevE = parseFlexibleTime(range.end ?? '');
-                  const nextS = parseFlexibleTime(nextStartVal);
-                  if (prevS && prevE && nextS) {
-                    const shifted = shiftEndPreservingDuration(
-                      prevS,
-                      prevE,
-                      nextS,
-                      field.temporalConfig?.allowOvernightShift ?? true
-                    );
-                    const nextEnd24 = `${String(shifted.nextEnd.hours).padStart(2, '0')}:${String(shifted.nextEnd.minutes).padStart(2, '0')}`;
-                    onChange({ start: nextStartVal, end: nextEnd24 });
-                    return;
-                  }
-                }
-                onChange({ ...range, start: nextStartVal });
-              }}
+              onChange={(e) => isTimeRange
+                ? updateRangeTime('start', e.target.value)
+                : onChange({ ...range, start: e.target.value })}
               onBlur={onBlur}
               className="font-mono text-xs"
             />
           </div>
-          <span className="text-xs font-semibold text-[var(--uie-text-muted)] shrink-0">→</span>
+          <ArrowRight aria-hidden="true" className="size-3 shrink-0 self-center text-[var(--uie-text-muted)] rtl:rotate-180" />
           <div className="flex-1 min-w-0">
             <EngineInput
               size={inputSize}
@@ -1005,10 +1006,12 @@ export const TemporalSegmentInput: React.FC<
             />
           </div>
           <EngineButton
-            aria-label="Open date range calendar"
+            aria-label={isTimeRange ? 'Open time range picker' : 'Open date range calendar'}
+            aria-expanded={popoverOpen}
+            aria-haspopup="dialog"
             disabled={disabled || readOnly}
             onClick={togglePopup}
-            className={`inline-flex items-center justify-center rounded-[var(--uie-radius-sm)] border transition-colors shrink-0 ${
+            className={`uie-specialty-input inline-flex items-center justify-center rounded-[var(--uie-radius-sm)] border transition-colors shrink-0 ${
               'self-stretch px-3'
             } ${
               popoverOpen
@@ -1016,11 +1019,11 @@ export const TemporalSegmentInput: React.FC<
                 : 'border-[var(--uie-border-default)] bg-[var(--uie-bg-surface)] hover:bg-[var(--uie-bg-hover)] hover:border-[var(--uie-accent-primary)] text-[var(--uie-text-secondary)]'
             }`}
           >
-            <Calendar className="w-4 h-4" />
+            {isTimeRange ? <Clock className="w-4 h-4" /> : <Calendar className="w-4 h-4" />}
           </EngineButton>
         </div>
 
-        {field.type === 'time-range' && (
+        {isTimeRange && (
           <TimeRangeDurationBar
             startTime={range.start ?? ''}
             endTime={range.end ?? ''}
@@ -1036,13 +1039,46 @@ export const TemporalSegmentInput: React.FC<
 
         <AnchoredPopover
           open={popoverOpen}
-        height={field.temporalConfig?.pickerHeight ?? 400}
+          height={field.temporalConfig?.pickerHeight ?? (isTimeRange ? undefined : 400)}
           anchorRef={rootRef}
           maxHeight={540}
           role="dialog"
-          aria-label="Date range picker calendar"
+          aria-label={isTimeRange ? 'Time range picker' : 'Date range picker calendar'}
           className={`uie-dropdown-panel uie-calendar-popover p-3.5 space-y-3 ${customPickerCls}`}
         >
+          {isTimeRange ? (
+            <>
+              <div role="group" aria-label="Time range endpoint" className="flex gap-1">
+                {(['start', 'end'] as const).map((edge) => (
+                  <EngineButton
+                    key={edge}
+                    aria-pressed={rangeTimeEdge === edge}
+                    onClick={() => setRangeTimeEdge(edge)}
+                    className={`flex-1 rounded-[var(--uie-radius-sm)] border border-[var(--uie-border-subtle)] px-2 py-1.5 text-xs ${rangeTimeEdge === edge ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)]' : 'text-[var(--uie-text-secondary)]'}`}
+                  >
+                    {edge === 'start' ? 'Start time' : 'End time'}
+                  </EngineButton>
+                ))}
+              </div>
+              <TimePickerPanel
+                key={rangeTimeEdge}
+                value={range[rangeTimeEdge] ?? ''}
+                timeFormat={effectiveTimeFormat}
+                uiMode={field.temporalConfig?.timeUiMode}
+                allowedModes={field.temporalConfig?.allowedTimeUiModes}
+                allowModeSwitch={field.temporalConfig?.allowTimeModeSwitch}
+                minuteStep={field.temporalConfig?.minuteStep}
+                quickPresets={field.temporalConfig?.quickTimePresets}
+                nudgeMinutes={field.temporalConfig?.nudgeMinutes}
+                enableSmartParse={field.temporalConfig?.enableSmartParse}
+                onChange={(time) => updateRangeTime(rangeTimeEdge, time, true)}
+                onDone={() => {
+                  setPopoverOpen(false);
+                  onBlur();
+                }}
+              />
+            </>
+          ) : <>
             <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--uie-radius-sm)] bg-[var(--uie-bg-subtle)] text-[11px] font-mono">
               <span className="text-[var(--uie-text-primary)] font-semibold truncate">
                 {startIso && endIso
@@ -1089,6 +1125,7 @@ export const TemporalSegmentInput: React.FC<
                 ))}
               </div>
             )}
+          </>}
         </AnchoredPopover>
       </div>
     );

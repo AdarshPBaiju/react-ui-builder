@@ -27,7 +27,8 @@ export type ShowcaseRouteId =
   | 'questionnaire-suite'
   | 'plugins-studio'
   | 'security-auth'
-  | 'engine-lab';
+  | 'engine-lab'
+  | 'universal-components';
 
 export interface ShowcaseTransactionRow extends Record<string, unknown> {
   id: string;

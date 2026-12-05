@@ -400,7 +400,7 @@ export const RichTextField: React.FC<
 
     return (
       <div
-        className={`rounded-[var(--uie-radius-md)] border transition-colors bg-[var(--uie-bg-surface)] ${
+        className={`uie-specialty-input rounded-[var(--uie-radius-md)] border transition-colors bg-[var(--uie-bg-surface)] ${
           hasError || overLimit
             ? 'border-[var(--uie-danger)] ring-1 ring-[var(--uie-danger)]/30'
             : 'border-[var(--uie-border-default)] focus-within:border-[var(--uie-accent-primary)] focus-within:ring-2 focus-within:ring-[var(--uie-accent-primary)]/15'

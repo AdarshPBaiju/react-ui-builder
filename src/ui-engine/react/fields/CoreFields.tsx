@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Eye, EyeOff, Star, X } from 'lucide-react';
 import type { FieldComponentProps } from '../providers/RegistryProvider';
 import { EngineButton } from '../primitives/Button';
-import { EngineCheckbox, EngineRadio } from '../primitives/EngineInput';
+import { EngineCheckbox, EngineInput, EngineRadio, EngineTextarea } from '../primitives/EngineInput';
 import { useUIControl } from '../providers/UIControlProvider';
 import { parseLocaleNumber } from '../../core/engines/intl-engine/intl';
 
@@ -198,7 +198,7 @@ export const TextLikeField: React.FC<FieldComponentProps & { variantClass: strin
   if (field.type === 'textarea') {
     return (
       <div className="w-full space-y-1">
-        <textarea
+        <EngineTextarea
           id={inputId}
           value={strVal}
           placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}…`}
@@ -209,7 +209,8 @@ export const TextLikeField: React.FC<FieldComponentProps & { variantClass: strin
           aria-describedby={describedById}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
-          className={`${variantClass} min-h-[92px] py-2.5 leading-relaxed resize-y`}
+          surfaceClassName={variantClass}
+          className="!min-h-[92px] py-2.5 resize-y"
         />
         {strVal.length > 0 && (
           <div className="flex justify-end text-[10px] font-mono text-[var(--uie-text-muted)]">
@@ -231,7 +232,7 @@ export const TextLikeField: React.FC<FieldComponentProps & { variantClass: strin
 
   return (
     <div className="relative w-full">
-      <input
+      <EngineInput
         id={inputId}
         type={inputType}
         value={strVal}
@@ -242,7 +243,8 @@ export const TextLikeField: React.FC<FieldComponentProps & { variantClass: strin
         aria-describedby={describedById}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
-        className={`${variantClass} ${field.type === 'password' ? 'pr-10' : ''}`}
+        surfaceClassName={variantClass}
+        className={field.type === 'password' ? 'pe-10' : undefined}
       />
       {field.type === 'password' && (
         <EngineButton
@@ -345,7 +347,7 @@ export const NumericLikeField: React.FC<FieldComponentProps & { variantClass: st
   }
 
   return (
-    <input
+    <EngineInput
       id={inputId}
       type="number"
       inputMode="decimal"
@@ -364,7 +366,8 @@ export const NumericLikeField: React.FC<FieldComponentProps & { variantClass: st
         onChange(raw === '' ? '' : Number(raw));
       }}
       onBlur={onBlur}
-      className={`${variantClass} uie-input-numeric uie-no-spinner font-mono`}
+      surfaceClassName={variantClass}
+      className="uie-input-numeric uie-no-spinner font-mono"
     />
   );
 });
