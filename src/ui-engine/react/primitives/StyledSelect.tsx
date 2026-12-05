@@ -248,8 +248,8 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
                         : isSelected
                           ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-semibold'
                           : isHighlighted
-                            ? 'bg-[var(--uie-bg-hover)] text-[var(--uie-text-primary)]'
-                            : 'text-[var(--uie-text-primary)] hover:bg-[var(--uie-bg-hover)]'
+                            ? 'bg-[var(--uie-accent-soft)] text-[var(--uie-accent-primary)] font-medium'
+                            : 'text-[var(--uie-text-primary)] hover:bg-[var(--uie-accent-soft)] hover:text-[var(--uie-accent-primary)]'
                     }`}
                   >
                     <div className="min-w-0">

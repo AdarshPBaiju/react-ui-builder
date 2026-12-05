@@ -98,6 +98,13 @@ export const SHOWCASE_ROUTE_META: Record<ShowcaseRouteId, RouteHeroMeta> = {
     subtitle: 'Configure reusable components for any project with host supplied fields, records, permissions, and data adapters.',
     highlights: ['Segment Builder', 'Approval Queue', 'Activity Feed', 'Neutral Schemas'],
   },
+  'maps-suite': {
+    suiteNo: 'SPATIAL / 01',
+    category: 'Maps & Location Services',
+    title: 'Maps, Routes & Real Location Search',
+    subtitle: 'Separate views for location exploration, route testing, live field tracking, and property address search.',
+    highlights: ['Map providers', 'Manual route endpoints', 'Live tracking', 'Address autofill'],
+  },
 };
 
 export const ShowcasePageHeader: React.FC<{

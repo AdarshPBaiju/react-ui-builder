@@ -14,6 +14,7 @@ import {
   Layers,
   LayoutDashboard,
   Lock,
+  MapPinned,
   Palette,
   RotateCcw,
   ShieldAlert,
@@ -46,6 +47,7 @@ import { ShowcasePluginsStudioView } from './views/ShowcasePluginsStudioView';
 import { ShowcaseSecurityView } from './views/ShowcaseSecurityView';
 import { ShowcaseEngineLabView } from './views/ShowcaseEngineLabView';
 import { ShowcaseUniversalComponentsView } from './views/ShowcaseUniversalComponentsView';
+import { ShowcaseMapsView } from './views/ShowcaseMapsView';
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -112,6 +114,12 @@ const NAV_ITEMS: NavItem[] = [
         icon: <GitFork className="w-4 h-4" />,
       },
       {
+        id: 'maps-suite',
+        label: 'Maps & Location Search',
+        badge: '4 Purposes',
+        icon: <MapPinned className="w-4 h-4" />,
+      },
+      {
         id: 'drive-repository',
         label: 'Document Vault Tree',
         badge: 'Lazy DnD',
@@ -170,6 +178,7 @@ const VALID_ROUTES: ShowcaseRouteId[] = [
   'security-auth',
   'engine-lab',
   'universal-components',
+  'maps-suite',
 ];
 
 export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onBackToMain }) => {
@@ -320,6 +329,8 @@ export const ShowcaseWorkspace: React.FC<{ onBackToMain?: () => void }> = ({ onB
         return <ShowcaseEngineLabView />;
       case 'universal-components':
         return <ShowcaseUniversalComponentsView />;
+      case 'maps-suite':
+        return <ShowcaseMapsView />;
     }
   };
 

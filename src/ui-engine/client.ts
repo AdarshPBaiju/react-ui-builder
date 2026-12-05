@@ -49,6 +49,7 @@ export * from './react/activity/CommentThread';
 export * from './react/activity/PlatformOperations';
 export * from './react/activity/ReviewPanels';
 export * from './react/form/OfflineChangeQueue';
+export * from './react/form/AddressAutocomplete';
 export * from './react/form/SchemaFieldControl';
 export * from './react/records/RecordComparison';
 export * from './react/records/RecordMergeReview';

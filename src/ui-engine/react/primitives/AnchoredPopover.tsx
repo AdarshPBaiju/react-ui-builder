@@ -70,6 +70,7 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const [geom, setGeom] = useState<PanelGeometry | null>(null);
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  const [themeVars, setThemeVars] = useState<React.CSSProperties>({});
 
   const measure = useCallback(() => {
     const anchor = anchorRef.current;
@@ -136,10 +137,37 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
     if (!open) {
       setGeom(null);
       setPortalHost(null);
+      setThemeVars({});
       return;
     }
-    setPortalHost(document.body);
-  }, [open]);
+    const uiRoot = anchorRef.current?.closest<HTMLElement>('[data-uie-root="true"]');
+    if (uiRoot) {
+      const computed = getComputedStyle(uiRoot);
+      const inherited: Record<string, string> = {};
+      for (let index = 0; index < computed.length; index += 1) {
+        const property = computed.item(index);
+        if (property.startsWith('--uie-')) inherited[property] = computed.getPropertyValue(property).trim();
+      }
+      setThemeVars(inherited as React.CSSProperties);
+    } else {
+      setThemeVars({});
+    }
+    // Native fullscreen only paints descendants of the active fullscreen
+    // element. Keep anchored menus inside that top-layer subtree when their
+    // trigger belongs to it; otherwise retain body portals to escape clipping.
+    const fullscreenHost = document.fullscreenElement;
+    setPortalHost(fullscreenHost && anchorRef.current && fullscreenHost.contains(anchorRef.current) ? fullscreenHost as HTMLElement : document.body);
+  }, [open, anchorRef]);
+
+  useEffect(() => {
+    if (!open) return;
+    const syncFullscreenHost = () => {
+      const fullscreenHost = document.fullscreenElement;
+      setPortalHost(fullscreenHost && anchorRef.current && fullscreenHost.contains(anchorRef.current) ? fullscreenHost as HTMLElement : document.body);
+    };
+    document.addEventListener('fullscreenchange', syncFullscreenHost);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreenHost);
+  }, [open, anchorRef]);
 
   useLayoutEffect(() => {
     if (!open || !portalHost) return;
@@ -206,6 +234,7 @@ export const AnchoredPopover: React.FC<AnchoredPopoverProps> = ({
       {...rest}
       className={className}
       style={{
+        ...themeVars,
         position: 'fixed',
         top: geom?.top ?? -9999,
         left: geom?.left ?? -9999,

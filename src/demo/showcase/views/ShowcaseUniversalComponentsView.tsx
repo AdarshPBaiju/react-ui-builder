@@ -35,7 +35,6 @@ import { FormProgressTracker } from '../../../ui-engine/react/work/FormProgressT
 import { DependencyGraph } from '../../../ui-engine/react/work/DependencyGraph';
 import { GlobalSearch, type GlobalSearchAdapter, type GlobalSearchResult } from '../../../ui-engine/react/shell/GlobalSearch';
 import { DataDictionary, RelationshipExplorer, type DictionaryEntity, type RelationshipLink, type RelationshipNode } from '../../../ui-engine/react/data/SchemaExplorer';
-import { MapView, type MapLocation } from '../../../ui-engine/react/data/MapView';
 import { UniversalWorkspacesCatalog, type UniversalWorkspaceItem } from '../../../ui-engine/react/work/AdditionalUniversalComponents';
 
 interface WorkspaceRecord extends Record<string, unknown> {
@@ -226,11 +225,6 @@ const MEDIA_ASSETS = [
   { id: 'media-2', title: 'Import walkthrough', kind: 'Video', description: 'Short walkthrough of the import review steps.', tags: ['guide', 'onboarding'] },
   { id: 'media-3', title: 'Quality checklist scan', kind: 'Image', description: 'Supporting image attached to the quality review.', tags: ['quality', 'review'], width: 1200, height: 1600 },
 ];
-const LOCATIONS: MapLocation[] = [
-  { id: 'location-a', label: 'North workspace', latitude: 36.2, longitude: -101.4, group: 'Workspace' },
-  { id: 'location-b', label: 'Central workspace', latitude: 9.8, longitude: 11.5, group: 'Workspace' },
-  { id: 'location-c', label: 'South workspace', latitude: -32.4, longitude: 128.2, group: 'Workspace' },
-];
 const searchWorkspace: GlobalSearchAdapter = async (query, signal) => {
   const needle = query.toLocaleLowerCase();
   const results: GlobalSearchResult[] = [
@@ -287,7 +281,6 @@ export const ShowcaseUniversalComponentsView = () => {
         <Card className="p-4 sm:p-6"><QueryBuilder<WorkspaceRecord> records={RECORDS} fields={FIELDS} /></Card>
         <Card className="p-4 sm:p-6"><DataLineage nodes={LINEAGE_NODES} edges={LINEAGE_EDGES} /></Card>
         <Card className="p-4 sm:p-6"><RelationshipExplorer nodes={RELATIONSHIP_NODES} links={RELATIONSHIPS} /></Card>
-        <Card className="p-4 sm:p-6"><MapView locations={LOCATIONS} title="Location viewer" /></Card>
         <Card className="p-4 sm:p-6"><ResponsivePreview viewports={[{ id: 'mobile', label: 'Mobile · 390 px', width: 390, height: 844, icon: 'mobile' }, { id: 'tablet', label: 'Tablet · 820 px', width: 820, height: 1024, icon: 'tablet' }, { id: 'desktop', label: 'Desktop · 1440 px', width: 1440, height: 900, icon: 'desktop' }]}><div className="space-y-3 p-5"><div className="h-6 w-40 rounded bg-[var(--uie-accent-soft)]" /><p className="text-sm text-[var(--uie-text-secondary)]">This content frame adapts to each configured viewport width.</p><div className="grid gap-2 sm:grid-cols-2"><div className="h-24 rounded border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-canvas)]" /><div className="h-24 rounded border border-[var(--uie-border-subtle)] bg-[var(--uie-bg-canvas)]" /></div></div></ResponsivePreview></Card>
         <Card className="p-4 sm:p-6"><MediaGallery assets={MEDIA_ASSETS} kindOptions={[{ value: 'Image', label: 'Images' }, { value: 'Video', label: 'Videos' }]} /></Card>
       </>}
