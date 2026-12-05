@@ -510,8 +510,8 @@ export const TimePickerPanel: React.FC<TimePickerPanelProps> = ({
 
       {mode === 'column-drum' && (
         <div className="grid grid-cols-2 gap-2">
-          <TimeDrumColumn label="Hour" values={hours} value={displayHour} onChange={(hour) => setHourChoice(hour, false)} />
-          <TimeDrumColumn label="Minute" values={allMinutes} value={parsed.minutes} onChange={(minutes) => commitParts({ ...parsed, minutes })} />
+          <TimeDrumColumn label="Hour" values={hours} value={displayHour} onChange={(hour) => setHourChoice(hour)} />
+          <TimeDrumColumn label="Minute" values={allMinutes} value={parsed.minutes} onChange={(minutes) => commitParts({ ...parsed, minutes }, 'minute')} />
         </div>
       )}
       {/* MODE 4: Radial Clock Dial */}

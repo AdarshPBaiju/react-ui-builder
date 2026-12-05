@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { UIControlProvider } from '../react/providers/UIControlProvider';
 import { uiControlConfig } from '../../ui-host/ui-control.config';
 import { ScrollRestorationStore } from '../core/engines/scroll-engine/scroll-restoration';
@@ -245,7 +245,7 @@ describe('All 5 Enterprise UI-Engine Subsystems Verification', () => {
     expect(screen.getByRole('button', { name: 'Afternoon' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Drum' }));
-    expect(screen.getAllByRole('button', { name: /^:\d{2}$/ })).toHaveLength(60);
+    expect(within(screen.getByRole('listbox', { name: 'Minute' })).getAllByRole('option')).toHaveLength(60);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Dial' }));
     expect(screen.getByRole('button', { name: 'Reset clock to 09:00' })).toBeInTheDocument();

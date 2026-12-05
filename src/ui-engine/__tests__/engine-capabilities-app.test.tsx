@@ -22,7 +22,8 @@ describe('UI engine capabilities app', () => {
     expect(screen.getByRole('dialog', { name: 'Employee record' })).toBeInTheDocument();
     expect(screen.getByRole('separator', { name: 'Resize drawer' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Drawer placement' })).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Drawer placement' }), { target: { value: 'left' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Drawer placement' }));
+    fireEvent.click(screen.getByRole('option', { name: 'left' }));
     expect(screen.getByRole('dialog', { name: 'Employee record' })).toHaveAttribute('data-side', 'left');
   });
 });

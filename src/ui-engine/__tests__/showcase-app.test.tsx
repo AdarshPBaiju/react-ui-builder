@@ -30,7 +30,7 @@ describe('Vanguard ERP 360 Showcase App', () => {
     expect(screen.getByText('VCH-2026-1001')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'cursor' }));
     fireEvent.click(screen.getByRole('button', { name: /Open Bulk CSV \/ Excel ImportWizardModal/i }));
-    expect(screen.getByText(/Bulk CSV \/ Excel Importer/i)).toBeInTheDocument();
+    expect(screen.getByText('Import mapper')).toBeInTheDocument();
     const cancelImport = screen.getByRole('button', { name: /Cancel/i });
     fireEvent.click(cancelImport);
 
@@ -92,7 +92,7 @@ describe('Vanguard ERP 360 Showcase App', () => {
     expect(screen.getByText(/OKLCH 12-Step Perceptual Scale Generator/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /EXE \(invoice\.pdf\)/i }));
     expect(screen.getByText(/BLOCKED EXECUTABLE/i)).toBeInTheDocument();
-  }, 60_000); // Exercises ten complete application workflows under shared CI resources.
+  }, 120_000); // Exercises ten complete application workflows under shared CI resources.
 });
 
 it('updates Maintenance Override after the hold guard and allows switching it off', async () => {

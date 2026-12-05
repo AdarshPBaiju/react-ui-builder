@@ -301,9 +301,12 @@ describe('Advanced Table (Reorder + Header Filters + FE/BE Save) & Distinct Demo
 
     // Switch to custom Advanced Schedule Calendar (Week / Month / Year)
     fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }));
-    expect(screen.getByRole('tablist', { name: 'Calendar scale' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'year' }));
-    expect(screen.getAllByText('Scheduled bookings').length).toBe(12);
+    const calendarView = screen.getByRole('combobox', { name: 'Calendar view' });
+    expect(calendarView).toBeInTheDocument();
+    fireEvent.click(calendarView);
+    fireEvent.click(screen.getByRole('option', { name: 'Year' }));
+    const calendar = screen.getByRole('region', { name: 'Schedule calendar' });
+    expect(calendar.querySelectorAll('.sc-year > button')).toHaveLength(12);
   });
 
   it('renders comprehensive Patient Detail Dashboard with visit stepper, tokens, 12 clinical tabs, context rail & invoice link', () => {

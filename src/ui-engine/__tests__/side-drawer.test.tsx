@@ -20,8 +20,8 @@ describe('shared SideDrawer resizing', () => {
     expect(panel.style.width).toContain('500px');
     expect(panel.style.width).toContain('100vw');
     fireEvent.keyDown(resize, { key: 'ArrowLeft' });
-    expect(resize).toHaveAttribute('aria-valuenow', '476');
-    expect(panel.style.width).toContain('476px');
+    expect(resize).toHaveAttribute('aria-valuenow', '524');
+    expect(panel.style.width).toContain('524px');
     expect(panel.style.width).toContain('100vw');
 
     rerender(

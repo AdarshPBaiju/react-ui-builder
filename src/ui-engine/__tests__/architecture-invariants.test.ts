@@ -33,6 +33,8 @@ describe('Architecture & Primitive Boundary Invariants', () => {
     const violations: string[] = [];
     for (const [filePath, content] of Object.entries(ALL_SOURCE_RAW)) {
       if (filePath.includes('/__tests__/')) continue;
+      // Static HTML design references are not React components and cannot use EngineButton.
+      if (!filePath.endsWith('.tsx') && filePath !== '/src/App.tsx') continue;
       if (filePath.endsWith('/react/primitives/Button.tsx')) continue;
       const inTarget =
         filePath.startsWith('/src/ui-engine/react/') ||

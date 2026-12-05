@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build --configLoader runner",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --configLoader runner",
+    "test": "vitest run --configLoader runner --maxWorkers=2 --minWorkers=1",
     "test:watch": "vitest"
   },
   "dependencies": {
